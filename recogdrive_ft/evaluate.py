@@ -86,4 +86,8 @@ def summarize(values: torch.Tensor) -> dict[str, float]:
     :param values: 1-D tensor with one metric value per sample
     :return: dict with "mean", "median" and "p95" (95th percentile) as Python floats
     """
-    ...
+    return {
+        "mean": values.mean().item(),
+        "median": values.median().item(),
+        "p95": torch.quantile(values, 0.95).item()
+    }
