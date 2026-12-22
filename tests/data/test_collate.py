@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from recogdrive_ft.collate import collate
+from recogdrive_ft.data.collate import collate
 
 
 def make_sample(stem: str, t: int, scale: float, command: int, pixel_value: float, out_of_range_from: int = 8) -> dict:

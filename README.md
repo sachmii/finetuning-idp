@@ -29,11 +29,15 @@ Closed-loop evaluation is planned later in the IDP framework (Town10 / Town03), 
 ## Layout
 
 ```
-recogdrive_ft/   library code (datasets, frames, VLM input, planner loading)
-scripts/         command-line tools, run from the project root
-slurm/           sbatch files, submit from the project root
-tests/           pytest tests
-logs/            Slurm output (not tracked)
+recogdrive_ft/    library code
+  data/           CARLA data, features, frame decoding, datasets, collate
+  model/          frozen VLM, VLM input, diffusion planner
+  training/       loss functions, training step
+  evaluation/     metrics, open-loop evaluation
+scripts/          command-line tools, run from the project root
+slurm/            sbatch files, submit from the project root
+tests/            pytest tests, same subfolders as recogdrive_ft/
+logs/             Slurm output (not tracked)
 ```
 
 Test and CLI code stay separate from library code.

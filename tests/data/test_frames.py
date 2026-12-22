@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from recogdrive_ft.frames import read_frames, select_expression, video_path
+from recogdrive_ft.data.frames import read_frames, select_expression, video_path
 
 WIDTH, HEIGHT, N_FRAMES = 64, 48, 20
 

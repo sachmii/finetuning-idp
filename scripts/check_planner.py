@@ -15,8 +15,8 @@ from pathlib import Path
 import torch
 from transformers.feature_extraction_utils import BatchFeature
 
-from recogdrive_ft.planner import build_planner, load_planner_weights, make_config, read_checkpoint
-from recogdrive_ft.vlm_input import MAX_LENGTH
+from recogdrive_ft.model.planner import build_planner, load_planner_weights, make_config, read_checkpoint
+from recogdrive_ft.model.vlm_input import MAX_LENGTH
 
 BATCH, VLM_DIM = 2, 1536
 

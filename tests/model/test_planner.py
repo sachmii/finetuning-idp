@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from recogdrive_ft.planner import (
+from recogdrive_ft.model.planner import (
     CHECKPOINT_PREFIX,
     UPSTREAM_DIR,
     build_planner,

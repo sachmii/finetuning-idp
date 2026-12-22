@@ -17,8 +17,8 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader, Subset
 
-from recogdrive_ft.collate import collate
-from recogdrive_ft.dataset import (
+from recogdrive_ft.data.collate import collate
+from recogdrive_ft.data.dataset import (
     POSE_SPACING_STEPS,
     SPLIT_SEED,
     VAL_FRACTION,
@@ -26,12 +26,12 @@ from recogdrive_ft.dataset import (
     select_available,
     split_by_group,
 )
-from recogdrive_ft.driving_dataset import DrivingDataset
-from recogdrive_ft.evaluate import evaluate, summarize
-from recogdrive_ft.image_dataset import ImageDataset
-from recogdrive_ft.metrics import ade, fde, heading_error
-from recogdrive_ft.planner import load_planner
-from recogdrive_ft.vlm import FrozenVlm
+from recogdrive_ft.data.driving_dataset import DrivingDataset
+from recogdrive_ft.evaluation.evaluate import evaluate, summarize
+from recogdrive_ft.data.image_dataset import ImageDataset
+from recogdrive_ft.evaluation.metrics import ade, fde, heading_error
+from recogdrive_ft.model.planner import load_planner
+from recogdrive_ft.model.vlm import FrozenVlm
 
 POSE_SPACING_S = POSE_SPACING_STEPS / 10     # 10 Hz clips
 HORIZON = 8

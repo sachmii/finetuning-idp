@@ -6,7 +6,7 @@ The status vector has STATUS_DIM = 8 entries in the vehicle frame (rear axle):
     [4:6]  velocity     (v_x forward, v_y left) in m/s
     [6:8]  acceleration (a_x forward, a_y left) in m/s^2
 """
-from recogdrive_ft.dataset import EgoColumns, Pose
+from recogdrive_ft.data.dataset import EgoColumns, Pose
 
 # --- Navigation command ------------------------------------------------------
 # Indices into the one-hot vector, in the order of ReCogDrive's prompt

@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from recogdrive_ft.evaluate import build_planner_inputs, evaluate, summarize
+from recogdrive_ft.evaluation.evaluate import build_planner_inputs, evaluate, summarize
 
 
 class StubVlm:

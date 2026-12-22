@@ -4,8 +4,8 @@ Expected values are computed by hand (see the comments), not with the code under
 """
 import pytest
 
-from recogdrive_ft.dataset import PREDICTION_COUNT, Pose
-from recogdrive_ft.features import (
+from recogdrive_ft.data.dataset import PREDICTION_COUNT, Pose
+from recogdrive_ft.data.features import (
     COMMAND_LEFT,
     COMMAND_RIGHT,
     COMMAND_STRAIGHT,

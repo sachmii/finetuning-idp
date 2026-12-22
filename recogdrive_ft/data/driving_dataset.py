@@ -2,15 +2,15 @@
 from pathlib import Path
 from typing import Any
 
-from recogdrive_ft.dataset import (
+from recogdrive_ft.data.dataset import (
     ANCHOR_STRIDE,
     build_poses,
     ego_path,
     list_anchors,
     load_ego,
 )
-from recogdrive_ft.features import LATERAL_THRESHOLD_M, build_status_feature, derive_command
-from recogdrive_ft.target_range import out_of_range
+from recogdrive_ft.data.features import LATERAL_THRESHOLD_M, build_status_feature, derive_command
+from recogdrive_ft.data.target_range import out_of_range
 
 
 def build_sample_index(rows: list[dict], stride: int) -> list[tuple[int, int]]:

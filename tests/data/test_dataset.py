@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from recogdrive_ft.dataset import (
+from recogdrive_ft.data.dataset import (
     ANCHOR_STRIDE,
     HISTORY_COUNT,
     PREDICTION_COUNT,

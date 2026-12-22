@@ -9,7 +9,7 @@ waypoints outside the planner's output range do not count in the loss.
 import torch
 from transformers.feature_extraction_utils import BatchFeature
 
-from recogdrive_ft.losses import masked_mse
+from recogdrive_ft.training.losses import masked_mse
 
 
 def planner_training_loss(

@@ -1,5 +1,5 @@
 """Check whether targets lie inside the planner's output range."""
-from recogdrive_ft.dataset import Pose
+from recogdrive_ft.data.dataset import Pose
 
 # Bounds of the planner's norm_odo (recogdrive_diffusion_planner.py, line 890):
 # value in [-a, -a + s] maps to [-1, 1] with  2 * (value + a) / s - 1.

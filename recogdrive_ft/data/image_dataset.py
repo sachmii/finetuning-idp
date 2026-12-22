@@ -7,9 +7,9 @@ to the GPU.
 from pathlib import Path
 from typing import Any
 
-from recogdrive_ft.driving_dataset import DrivingDataset
-from recogdrive_ft.frames import read_frames, video_path
-from recogdrive_ft.vlm_input import build_question, frame_to_pixel_values
+from recogdrive_ft.data.driving_dataset import DrivingDataset
+from recogdrive_ft.data.frames import read_frames, video_path
+from recogdrive_ft.model.vlm_input import build_question, frame_to_pixel_values
 
 FRAME_WIDTH, FRAME_HEIGHT = 960, 600
 

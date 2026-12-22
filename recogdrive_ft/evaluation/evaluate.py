@@ -3,7 +3,7 @@ import torch
 from torch.utils.data import DataLoader
 from transformers.feature_extraction_utils import BatchFeature
 
-from recogdrive_ft.metrics import ade, fde, heading_error
+from recogdrive_ft.evaluation.metrics import ade, fde, heading_error
 
 
 def build_planner_inputs(batch: dict, dtype: torch.dtype, device: str) -> BatchFeature:

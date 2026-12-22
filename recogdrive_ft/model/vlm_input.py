@@ -11,7 +11,7 @@ import torchvision.transforms as T
 from PIL import Image
 from torchvision.transforms.functional import InterpolationMode
 
-from recogdrive_ft.dataset import Pose
+from recogdrive_ft.data.dataset import Pose
 
 IMAGE_SIZE = 448                 # tile edge in pixels
 MAX_TILES = 12                   # max_num of upstream (without thumbnail)

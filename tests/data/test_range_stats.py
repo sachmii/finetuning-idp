@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from recogdrive_ft.range_stats import count_by_origin, sample_clips
+from recogdrive_ft.data.range_stats import count_by_origin, sample_clips
 
 N_STEPS = 61                      # anchors 15 and 20 (stride 5) -> 2 samples per clip
 

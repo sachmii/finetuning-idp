@@ -12,12 +12,12 @@ def check_torch():
 def check_gpu():
     """Check that a GPU is visible and print its name."""
     if not torch.cuda.is_available():
-        print("FEHLER: keine GPU sichtbar")
+        print("ERROR: no GPU visible")
         return False
     
     name = torch.cuda.get_device_name(0)
     capability = torch.cuda.get_device_capability(0)
-    print(f"OK: GPU {name}, Rechenfähigkeit {capability}")
+    print(f"OK: GPU {name}, compute capability {capability}")
     return True
 
 def check_fash_attn():
@@ -25,7 +25,7 @@ def check_fash_attn():
     try:
         import flash_attn
     except ImportError as error:
-        print(f"FEHLER: flash_attn nicht importierbar: {error}")
+        print(f"ERROR: cannot import flash_attn: {error}")
         return False
     
     print(f"OK: flash_attn {flash_attn.__version__}")
@@ -34,13 +34,13 @@ def check_fash_attn():
 def check_bf16_matmul():
     """Check that a bfloat16 matrix multiplication runs on the GPU."""
     if not torch.cuda.is_available():
-        print("UEBERSPRUNGEN: bf16-Rechnung braucht eine GPU")
+        print("SKIPPED: the bf16 computation needs a GPU")
         return False
     a = torch.randn(256, 256, device="cuda", dtype=torch.bfloat16)
     b = torch.randn(256, 256, device="cuda", dtype=torch.bfloat16)
     (a @ b).sum().item()
     torch.cuda.synchronize()
-    print("OK: bf16-Matrixmultiplikation")
+    print("OK: bf16 matrix multiplication")
     return True
 
 def main():

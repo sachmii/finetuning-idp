@@ -1,11 +1,11 @@
-"""Tests for recogdrive_ft.planner_loss with a randomly initialised planner on the CPU."""
+"""Tests for recogdrive_ft.training.planner_loss with a randomly initialised planner on the CPU."""
 
 import pytest
 import torch
 from transformers.feature_extraction_utils import BatchFeature
 
-from recogdrive_ft.planner import UPSTREAM_DIR, build_planner, make_config
-from recogdrive_ft.planner_loss import planner_training_loss
+from recogdrive_ft.model.planner import UPSTREAM_DIR, build_planner, make_config
+from recogdrive_ft.training.planner_loss import planner_training_loss
 
 pytestmark = pytest.mark.skipif(not UPSTREAM_DIR.is_dir(), reason="upstream repository not found")
 

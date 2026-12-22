@@ -3,7 +3,7 @@ import math
 import pytest
 import torch
 
-from recogdrive_ft.metrics import ade, fde, heading_error, position_error, wrap_angle
+from recogdrive_ft.evaluation.metrics import ade, fde, heading_error, position_error, wrap_angle
 
 # Worked example (one sample, three waypoints), computed by hand:
 #   position errors: 0, 1, sqrt(3^2 + 4^2) = 5   -> ADE 2, FDE 5

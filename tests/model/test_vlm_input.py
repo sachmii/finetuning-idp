@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from recogdrive_ft.vlm_input import (
+from recogdrive_ft.model.vlm_input import (
     NUM_IMAGE_TOKEN,
     build_query,
     build_question,

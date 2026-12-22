@@ -30,7 +30,7 @@ def check_clip(row, video_root, label_root):
             row_count = sum(1 for _ in reader)
 
         if row_count != int(row["n_steps"]):
-            problems.append(f"{ego.name}: {row_count} Zeilen, erwartet {row['n_steps']}")
+            problems.append(f"{ego.name}: {row_count} rows, expected {row['n_steps']}")
 
     return problems
 
@@ -77,7 +77,7 @@ def main():
             with_problem[row["origin"]] += 1
 
     for origin in sorted(checked):
-        print(f"{origin}: {checked[origin]} geprueft, {with_problem[origin]} mit Problem")
+        print(f"{origin}: {checked[origin]} checked, {with_problem[origin]} with problems")
 
     for problem in all_problems[:20]:
         print(problem)

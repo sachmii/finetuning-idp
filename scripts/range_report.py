@@ -10,9 +10,9 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
-from recogdrive_ft.dataset import read_index, select_available
-from recogdrive_ft.range_stats import count_by_origin, sample_clips
-from recogdrive_ft.target_range import CHANNELS
+from recogdrive_ft.data.dataset import read_index, select_available
+from recogdrive_ft.data.range_stats import count_by_origin, sample_clips
+from recogdrive_ft.data.target_range import CHANNELS
 
 
 def print_report(stats: dict[str, Counter]) -> None:

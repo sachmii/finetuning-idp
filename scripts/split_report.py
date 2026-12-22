@@ -7,7 +7,7 @@ Usage (from the project root, light enough to run directly on ProArt):
 import argparse
 from pathlib import Path
 
-from recogdrive_ft.dataset import (
+from recogdrive_ft.data.dataset import (
     ANCHOR_STRIDE,
     SPLIT_SEED,
     VAL_FRACTION,

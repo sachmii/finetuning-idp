@@ -4,8 +4,8 @@ Expected values are computed by hand, not with the code under test.
 """
 import pytest
 
-from recogdrive_ft.dataset import PREDICTION_COUNT, Pose
-from recogdrive_ft.target_range import (
+from recogdrive_ft.data.dataset import PREDICTION_COUNT, Pose
+from recogdrive_ft.data.target_range import (
     HEADING_MAX,
     HEADING_MIN,
     X_MAX,

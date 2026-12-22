@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 import torch
 
-from recogdrive_ft.driving_dataset import DrivingDataset
-from recogdrive_ft.frames import read_frames
-from recogdrive_ft.image_dataset import ImageDataset
-from recogdrive_ft.vlm_input import build_question, frame_to_pixel_values
+from recogdrive_ft.data.driving_dataset import DrivingDataset
+from recogdrive_ft.data.frames import read_frames
+from recogdrive_ft.data.image_dataset import ImageDataset
+from recogdrive_ft.model.vlm_input import build_question, frame_to_pixel_values
 
 SIZE, N_STEPS = 448, 70      # 70 steps -> anchors 15, 20, 25
 

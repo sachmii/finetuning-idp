@@ -10,7 +10,7 @@ from pathlib import Path
 
 import torch
 
-from recogdrive_ft.vlm_input import (
+from recogdrive_ft.model.vlm_input import (
     IMG_CONTEXT_TOKEN,
     MAX_LENGTH,
     SYSTEM_MESSAGE,

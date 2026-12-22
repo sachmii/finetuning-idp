@@ -1,10 +1,10 @@
-"""Tests for recogdrive_ft.losses."""
+"""Tests for recogdrive_ft.training.losses."""
 
 import pytest
 import torch
 import torch.nn.functional as F
 
-from recogdrive_ft.losses import masked_mse
+from recogdrive_ft.training.losses import masked_mse
 
 # errors per waypoint: [1, 4, 1] and [9, 9, 9]
 TARGET = torch.zeros(1, 2, 3)

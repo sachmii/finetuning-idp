@@ -3,14 +3,14 @@ import random
 from collections import Counter
 from pathlib import Path
 
-from recogdrive_ft.dataset import (
+from recogdrive_ft.data.dataset import (
     ANCHOR_STRIDE,
     build_poses,
     ego_path,
     list_anchors,
     load_ego,
 )
-from recogdrive_ft.target_range import out_of_range_channels
+from recogdrive_ft.data.target_range import out_of_range_channels
 
 
 def sample_clips(rows: list[dict], per_origin: int, seed: int) -> list[dict]:

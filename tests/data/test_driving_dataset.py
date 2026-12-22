@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from recogdrive_ft.driving_dataset import DrivingDataset, build_sample_index
-from recogdrive_ft.features import STATUS_DIM
+from recogdrive_ft.data.driving_dataset import DrivingDataset, build_sample_index
+from recogdrive_ft.data.features import STATUS_DIM
 
 HEADER = "step,t_s,frame,x,y,yaw,speed,accel,yaw_rate\n"
 

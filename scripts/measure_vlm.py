@@ -14,17 +14,17 @@ from pathlib import Path
 
 import torch
 
-from recogdrive_ft.dataset import (
+from recogdrive_ft.data.dataset import (
     SPLIT_SEED,
     VAL_FRACTION,
     read_index,
     select_available,
     split_by_group,
 )
-from recogdrive_ft.driving_dataset import DrivingDataset
-from recogdrive_ft.frames import read_frames, video_path
-from recogdrive_ft.vlm import FrozenVlm
-from recogdrive_ft.vlm_input import build_question, frame_to_pixel_values
+from recogdrive_ft.data.driving_dataset import DrivingDataset
+from recogdrive_ft.data.frames import read_frames, video_path
+from recogdrive_ft.model.vlm import FrozenVlm
+from recogdrive_ft.model.vlm_input import build_question, frame_to_pixel_values
 
 FRAME_WIDTH, FRAME_HEIGHT = 960, 600
 
