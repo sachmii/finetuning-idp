@@ -1,8 +1,4 @@
-"""Split, anchors and pose extraction for the ReCogDrive fine-tuning on CARLA renders.
-
-This module only holds library code. The command-line report lives in
-scripts/split_report.py, the tests in tests/test_dataset.py.
-"""
+"""Train/validation split, sample anchors and pose extraction for the CARLA data."""
 import csv
 import math
 import random
@@ -35,42 +31,39 @@ EgoColumns = dict[str, list]                 # column name -> values, see load_e
 # --- Index and split ---------------------------------------------------------
 
 def read_index(video_root: Path) -> list[dict]:
-    """Read labels_index.csv into a list of dicts (all values are str)."""
+    """Read labels_index.csv into a list of rows (all values are str)."""
     path = video_root / "labels_index.csv"
     with path.open(newline="", encoding="utf-8") as file:
         return list(csv.DictReader(file))
 
 
 def select_available(rows: list[dict]) -> list[dict]:
-    """Keep only the rows whose origin has data on this machine (see AVAILABLE_ORIGINS)."""
+    """Keep only the rows whose origin is listed in AVAILABLE_ORIGINS."""
     return [r for r in rows if r["origin"] in AVAILABLE_ORIGINS]
 
 
 def split_key(row: dict) -> str:
     """
-    Return the key that decides which side of the split a clip belongs to.
+    Return the key that decides on which side of the split a clip belongs.
 
-    Clips of the same route must share a key, even if their group_id differs.
-    Groups named "<name>_v1" are re-recordings of the route "<name>"
-    (route overlap measured for Fahrt_02/05/09: 96-97 %), so the "_v1" suffix is removed.
-    All other group_ids are returned unchanged.
+    Clips of the same route must share a key. A group "<name>_v1" is a re-recording
+    of the route "<name>" (96-97 % overlap), so the suffix is removed.
 
-    :param row: one index row (dict of str)
-    :return: the string to split on
+    :param row: one index row
+    :return: the group id without a "_v1" suffix
     """
     return row["group_id"].removesuffix("_v1")
 
 
 def split_by_group(rows: list[dict], val_fraction: float, seed: int) -> tuple[list[dict], list[dict]]:
     """
-    Divide index rows into training and validation rows such that no split key
-    (see split_key) appears in both parts.
+    Split the rows into training and validation so that no split key occurs in both.
 
-    Rows with train_eligible != "True" are dropped entirely (they appear in neither
-    part). The split is reproducible: same rows and seed give the same result.
+    Rows with train_eligible != "True" are dropped. The same rows and seed give the
+    same split.
 
-    :param rows: list of index rows (dicts of str)
-    :param val_fraction: share of the split keys (not clips) that go to validation
+    :param rows: index rows
+    :param val_fraction: share of the split keys (not of the clips) used for validation
     :param seed: seed for shuffling the keys
     :return: (train_rows, val_rows)
     """
@@ -93,16 +86,14 @@ def split_by_group(rows: list[dict], val_fraction: float, seed: int) -> tuple[li
 
 def list_anchors(n_steps: int, stride: int) -> list[int]:
     """
-    Return all step indices t of one clip that can serve as a sample anchor.
+    List all steps t of a clip that can serve as a sample anchor.
 
-    History (HISTORY_COUNT poses) and future (PREDICTION_COUNT poses), each
-    POSE_SPACING_STEPS apart, must lie completely inside the clip. Take every
-    `stride`-th valid anchor, starting at the first valid one. A too-short clip
-    returns an empty list.
+    The history and the future of an anchor must lie completely inside the clip.
+    Starting at the first such step, every stride-th one is taken.
 
-    :param n_steps: number of rows in the clip's ego.csv
+    :param n_steps: number of rows of the clip's ego.csv
     :param stride: spacing between anchors in steps
-    :return: ascending list of ints
+    :return: ascending list of anchors, empty if the clip is too short
     """
     first_anchor = (HISTORY_COUNT - 1) * POSE_SPACING_STEPS
     last_anchor = (n_steps - 1) - PREDICTION_COUNT * POSE_SPACING_STEPS
@@ -111,7 +102,7 @@ def list_anchors(n_steps: int, stride: int) -> list[int]:
 
 
 def count_samples(rows: list[dict]) -> int:
-    """Return the number of samples (anchors with stride ANCHOR_STRIDE) over all clips in rows."""
+    """Count the samples (anchors with stride ANCHOR_STRIDE) of all clips in rows."""
     return sum(len(list_anchors(int(r["n_steps"]), ANCHOR_STRIDE)) for r in rows)
 
 
@@ -119,28 +110,24 @@ def count_samples(rows: list[dict]) -> int:
 
 def ego_path(label_root: Path, row: dict) -> Path:
     """
-    Return the path of the ego.csv that belongs to one index row.
-
-    The labels live in a separate root with the same clip_dir/stem structure as
-    the videos: <label_root>/<clip_dir>/<stem>_ego.csv
+    Return the path <label_root>/<clip_dir>/<stem>_ego.csv of one clip.
 
     :param label_root: folder carla_szenarien_labels
-    :param row: one index row (dict of str)
-    :return: path of the ego.csv file
+    :param row: one index row
+    :return: path of the ego.csv
     """
     return label_root / row["clip_dir"] / f"{row['stem']}_ego.csv"
 
 
 def load_ego(path: Path) -> EgoColumns:
     """
-    Read one clip's ego.csv into per-column lists.
+    Read the ego.csv of one clip into one list per column.
 
-    The file has the header step,t_s,frame,x,y,yaw,speed,accel,yaw_rate and one
-    row per step, ordered by step. step and frame become ints, every other
-    column floats.
+    The columns are step, t_s, frame, x, y, yaw, speed, accel and yaw_rate, with one
+    row per step. step and frame are read as int, all others as float.
 
-    :param path: path to <stem>_ego.csv
-    :return: dict mapping column name to the list of converted values
+    :param path: path of the ego.csv
+    :return: dict from column name to its values
     """
     with path.open(newline="", encoding="utf-8") as file:
         reader = csv.DictReader(file)
@@ -156,15 +143,14 @@ def load_ego(path: Path) -> EgoColumns:
 
 def to_ego_frame(ref: Pose, pose: Pose) -> Pose:
     """
-    Convert a pose from the map frame into the frame of a reference pose.
+    Express a pose of the map frame relative to a reference pose.
 
-    The new origin is the position of ref, the new x axis is the heading of ref,
-    and +y points to the left. Angles are in radians, counter-clockwise from +x
-    of the map.
+    The new origin is the position of ref, +x points along its heading and +y to the
+    left. Angles are in radians, counter-clockwise.
 
     :param ref: (x, y, yaw) of the reference pose in the map frame
-    :param pose: (x, y, yaw) of the pose to convert, in the map frame
-    :return: (x, y, yaw) of pose relative to ref, yaw wrapped to [-pi, pi]
+    :param pose: (x, y, yaw) of the pose to convert in the map frame
+    :return: (x, y, yaw) relative to ref, yaw in [-pi, pi]
     """
     dx, dy = pose[0] - ref[0], pose[1] - ref[1]
     cos_h, sin_h = math.cos(ref[2]), math.sin(ref[2])
@@ -179,23 +165,20 @@ def to_ego_frame(ref: Pose, pose: Pose) -> Pose:
 
 
 def pose_at(ego: EgoColumns, i: int) -> Pose:
-    """Return the (x, y, yaw) of step i of a clip, in the map frame."""
+    """Return the pose (x, y, yaw) of step i in the map frame."""
     return (ego["x"][i], ego["y"][i], ego["yaw"][i])
 
 
 def build_poses(ego: EgoColumns, t: int) -> tuple[list[Pose], list[Pose]]:
     """
-    Cut the history and future poses of one sample out of a clip and express them
-    in the frame of the pose at the anchor step t.
+    Cut the history and future of one sample out of a clip, relative to the pose at t.
 
-    The history has HISTORY_COUNT poses, POSE_SPACING_STEPS apart, ending with
-    step t itself. The future has PREDICTION_COUNT poses, starting one spacing
-    after t. t must be a valid anchor (see list_anchors).
+    Both are spaced POSE_SPACING_STEPS apart. The history ends with step t itself,
+    the future starts one spacing after t. You can assume that t is a valid anchor.
 
-    :param ego: dict of columns as returned by load_ego
-    :param t: anchor step index
-    :return: (history, future), each a list of (x, y, yaw) in the frame of pose t,
-             history oldest first, future nearest first
+    :param ego: columns as returned by load_ego
+    :param t: anchor step
+    :return: (history, future) as lists of (x, y, yaw), both in chronological order
     """
     ref = pose_at(ego, t)
 

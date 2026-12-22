@@ -1,10 +1,4 @@
-"""The training samples: one sample = one anchor step t of one clip.
-
-A sample bundles everything the planner needs except the image features
-(those come from the cache, keyed by stem and t): history, future target,
-command and status vector, plus a per-waypoint flag for targets outside the
-planner's range (see target_range.py).
-"""
+"""The training samples without images: one sample is one anchor step of one clip."""
 from pathlib import Path
 from typing import Any
 
@@ -21,15 +15,14 @@ from recogdrive_ft.target_range import out_of_range
 
 def build_sample_index(rows: list[dict], stride: int) -> list[tuple[int, int]]:
     """
-    List every sample of a set of clips as a pair (row index, anchor step).
+    List every sample of the given clips as a pair (row index, anchor step).
 
-    The pairs are ordered by row index first, then by anchor step. The number of
-    steps of a clip is the `n_steps` column of its index row (a str). Clips
-    without any valid anchor contribute nothing.
+    The pairs are ordered by row index, then by anchor. Clips without a valid anchor
+    contribute nothing.
 
-    :param rows: index rows (dicts of str), e.g. the train split
+    :param rows: index rows, the column n_steps gives the clip length
     :param stride: spacing between anchors in steps
-    :return: list of (position of the row in `rows`, t)
+    :return: list of (position in rows, t)
     """
     result = []
 
@@ -44,10 +37,10 @@ def build_sample_index(rows: list[dict], stride: int) -> list[tuple[int, int]]:
 
 class DrivingDataset:
     """
-    Map-style dataset: len(ds) samples, ds[i] is the sample with number i.
+    Map-style dataset over all samples of the given clips.
 
-    Only the (row index, t) pairs are kept in memory; the ego.csv of a clip is
-    read when a sample of it is requested (about 1 ms per file).
+    Only the (row index, anchor) pairs are kept in memory. The ego.csv of a clip is
+    read when one of its samples is requested.
     """
 
     def __init__(self, rows: list[dict], label_root: Path, stride: int = ANCHOR_STRIDE) -> None:
@@ -62,26 +55,18 @@ class DrivingDataset:
         self.indices = build_sample_index(rows, stride)
 
     def __len__(self) -> int:
-        """Number of samples."""
+        """Return the number of samples."""
         return len(self.indices)
 
     def __getitem__(self, i: int) -> dict[str, Any]:
         """
         Build sample number i.
 
-        The returned dict has the keys
-          "stem": str, stem of the clip
-          "t": int, anchor step
-          "frame": int, index of the front-camera frame in the mp4 (the `frame` column at t)
-          "history": list of 4 poses (x, y, yaw), oldest first
-          "future": list of 8 poses (x, y, yaw), nearest first
-          "command": int (see features.py)
-          "status": list of STATUS_DIM floats
-          "future_out_of_range": list of 8 bools, True where that single waypoint
-              lies outside the planner's range
-
         :param i: sample number, 0 <= i < len(self)
-        :return: the sample dict
+        :return: dict with "stem", anchor step "t", video frame index "frame", "history"
+                 (4 poses), "future" (8 poses), "command", "status" (STATUS_DIM floats) and
+                 "future_out_of_range" (8 bools, True where that waypoint is outside the
+                 planner's range)
         :raises IndexError: if i is outside the dataset
         """
         row_index, t = self.indices[i]

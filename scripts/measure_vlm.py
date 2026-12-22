@@ -1,9 +1,8 @@
-"""Measure time and GPU memory of the frozen VLM on real samples (Slurm job only).
+"""
+Measure time and GPU memory of the frozen VLM on real samples (Slurm job only).
 
-Per sample: decode the front frame, cut tiles, build the prompt (CPU), then run
-the VLM in batches of several sizes (GPU). Prints seconds per sample and peak
-GPU memory, and checks whether the hidden states at the padding positions are
-the same for different samples.
+Prints seconds per sample and peak memory for several batch sizes, and whether the
+hidden states at padding positions are the same for different samples.
 
 Usage (inside a Slurm job, from the project root):
     python3 -m scripts.measure_vlm --video-root ... --label-root ... --checkpoint ...
@@ -43,7 +42,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def prepare_inputs(args: argparse.Namespace) -> tuple[list[torch.Tensor], list[str]]:
-    """Pick random train samples and build tiles and question for each; print CPU timings."""
+    """Pick random training samples, build tiles and questions, and print the CPU time."""
     train_rows, _ = split_by_group(select_available(read_index(args.video_root)), VAL_FRACTION, SPLIT_SEED)
     dataset = DrivingDataset(train_rows, args.label_root)
     chosen = random.Random(args.seed).sample(range(len(dataset)), args.num_samples)
@@ -70,7 +69,7 @@ def prepare_inputs(args: argparse.Namespace) -> tuple[list[torch.Tensor], list[s
 
 
 def time_batches(vlm: FrozenVlm, tiles_list: list[torch.Tensor], questions: list[str], batch_size: int) -> None:
-    """Run all samples in batches of batch_size; print seconds per sample and peak GPU memory."""
+    """Run all samples in batches and print seconds per sample and peak GPU memory."""
     def run(start: int) -> None:
         vlm.encode(tiles_list[start:start + batch_size], questions[start:start + batch_size])
 
@@ -99,7 +98,7 @@ def check_padding(vlm: FrozenVlm, tiles_list: list[torch.Tensor], questions: lis
 
 
 def main() -> None:
-    """Prepare inputs, load the model, run the measurements."""
+    """Prepare the inputs, load the model and run the measurements."""
     args = parse_args()
     print(f"GPU: {torch.cuda.get_device_name(0)}")
     tiles_list, questions = prepare_inputs(args)

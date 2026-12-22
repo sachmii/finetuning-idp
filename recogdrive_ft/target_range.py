@@ -1,4 +1,4 @@
-"""Check whether training targets lie inside the planner's normalization range."""
+"""Check whether targets lie inside the planner's output range."""
 from recogdrive_ft.dataset import Pose
 
 # Bounds of the planner's norm_odo (recogdrive_diffusion_planner.py, line 890):
@@ -9,9 +9,9 @@ HEADING_MIN, HEADING_MAX = -1.67, 1.86   # radians, a = 1.67, s = 3.53
 
 def out_of_range(future: list[Pose]) -> bool:
     """
-    Return True if any pose of the future path is outside the normalization range.
+    Check whether any future pose lies outside the output range.
 
-    A value exactly on a bound counts as inside.
+    A value on a bound counts as inside.
 
     :param future: future poses in the anchor frame, nearest first
     :return: True if at least one x, y or heading is out of range
@@ -31,13 +31,12 @@ CHANNELS = ("x", "y", "heading")
 
 def out_of_range_channels(future: list[Pose]) -> set[str]:
     """
-    Return the channels in which at least one pose of the future path is out of range.
+    Find the channels in which at least one future pose is out of range.
 
-    A value exactly on a bound counts as inside. This tells which part of the
-    target is the problem, e.g. "x" for a fast straight drive, "heading" for a U-turn.
+    A value on a bound counts as inside.
 
     :param future: future poses in the anchor frame, nearest first
-    :return: subset of CHANNELS; an empty set if the whole path is inside
+    :return: subset of CHANNELS
     """
     channels = set()
     for x, y, heading in future:

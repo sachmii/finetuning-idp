@@ -4,26 +4,23 @@ import torch
 
 def wrap_angle(angle: torch.Tensor) -> torch.Tensor:
     """
-    Wrap angles into the interval [-pi, pi].
+    Wrap angles into [-pi, pi].
 
-    Two angles that differ by 2*pi describe the same direction, so the result
-    must be the representative closest to zero.
-
-    :param angle: tensor of angles in radians, any shape
-    :return: tensor of the same shape with all values in [-pi, pi]
+    :param angle: angles in radians, any shape
+    :return: equivalent angles of the same shape
     """
     return torch.atan2(torch.sin(angle), torch.cos(angle))
 
 
 def position_error(pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
     """
-    Compute the Euclidean distance in meters between predicted and true waypoints.
+    Compute the Euclidean distance between predicted and true waypoints.
 
-    Only x and y are used; the heading (third column) is ignored here.
+    Only x and y are used.
 
-    :param pred: predicted waypoints (x, y, heading), shape (B, T, 3)
-    :param target: true waypoints (x, y, heading), shape (B, T, 3)
-    :return: distance per sample and waypoint in meters, shape (B, T)
+    :param pred: predicted waypoints (x, y, heading), (B, T, 3)
+    :param target: true waypoints, (B, T, 3)
+    :return: distance in metres, (B, T)
     """
     pred_xy = pred[..., :2]
     target_xy = target[..., :2]
@@ -32,36 +29,35 @@ def position_error(pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
 
 def ade(pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
     """
-    Compute the average displacement error: the position error averaged over all T waypoints.
+    Compute the average displacement error over all waypoints.
 
-    :param pred: predicted waypoints (x, y, heading), shape (B, T, 3)
-    :param target: true waypoints (x, y, heading), shape (B, T, 3)
-    :return: ADE per sample in meters, shape (B,)
+    :param pred: predicted waypoints (B, T, 3)
+    :param target: true waypoints (B, T, 3)
+    :return: ADE per sample in metres, (B,)
     """
     return position_error(pred, target).mean(dim=-1)
 
 
 def fde(pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
     """
-    Compute the final displacement error: the position error at the last waypoint only.
+    Compute the final displacement error, the position error of the last waypoint.
 
-    :param pred: predicted waypoints (x, y, heading), shape (B, T, 3)
-    :param target: true waypoints (x, y, heading), shape (B, T, 3)
-    :return: FDE per sample in meters, shape (B,)
+    :param pred: predicted waypoints (B, T, 3)
+    :param target: true waypoints (B, T, 3)
+    :return: FDE per sample in metres, (B,)
     """
     return position_error(pred, target)[:, -1]
 
 
 def heading_error(pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
     """
-    Compute the absolute heading difference in radians, averaged over all T waypoints.
+    Compute the absolute heading error, averaged over all waypoints.
 
-    The difference of two headings is wrapped into [-pi, pi] before taking the
-    absolute value, so 3.1 rad and -3.0 rad are close to each other.
+    The difference is wrapped first, so 3.1 rad and -3.0 rad are close.
 
-    :param pred: predicted waypoints (x, y, heading), shape (B, T, 3)
-    :param target: true waypoints (x, y, heading), shape (B, T, 3)
-    :return: mean absolute heading error per sample in radians, shape (B,)
+    :param pred: predicted waypoints (B, T, 3)
+    :param target: true waypoints (B, T, 3)
+    :return: error per sample in radians, (B,)
     """
     pred_heading = pred[..., 2]
     target_heading = target[..., 2]

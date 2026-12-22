@@ -1,12 +1,12 @@
-"""Load the pretrained planner and run it once on random inputs (Slurm job only).
+"""
+Load the pretrained planner and run it once on random inputs (Slurm job only).
 
-Checks that the released checkpoint matches the planner we build (exact match of
-every tensor), that a training step and a sampling step run, and that the outputs
-have the expected shapes. The inputs are random numbers, so the printed
-trajectories are NOT meaningful driving; only shapes and finiteness are checked.
+Checks the exact match of the checkpoint and that a training and a sampling step
+give finite outputs of the expected shape. The trajectories are meaningless,
+because the inputs are random.
 
 Usage (inside a Slurm job, from the project root):
-    python3 -m scripts.check_planner --checkpoint /bulk/users/$USER/models/recogdrive/ReCogDrive-2B-RL/ReCogDrive_Diffusion_Planner_2B_RL.ckpt
+    python3 -m scripts.check_planner --checkpoint <ReCogDrive_Diffusion_Planner_2B_RL.ckpt>
 """
 import argparse
 import time
@@ -30,7 +30,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def random_inputs(device: str) -> tuple[torch.Tensor, BatchFeature]:
-    """Random VLM features and a straight 10 m/s trajectory as target, in the shapes the planner expects."""
+    """Build random VLM features and a straight 10 m/s trajectory in the planner's shapes."""
     vl_features = torch.randn(BATCH, MAX_LENGTH, VLM_DIM, device=device)
     history = torch.tensor([[-15.0, 0.0, 0.0], [-10.0, 0.0, 0.0], [-5.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
     future = torch.tensor([[5.0 * k, 0.0, 0.0] for k in range(1, 9)])
@@ -45,7 +45,7 @@ def random_inputs(device: str) -> tuple[torch.Tensor, BatchFeature]:
 
 
 def main() -> None:
-    """Load, check, run one training and one sampling step."""
+    """Load and check the planner, then run one training and one sampling step."""
     args = parse_args()
 
     start = time.perf_counter()

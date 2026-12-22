@@ -1,4 +1,4 @@
-"""Open-loop evaluation: run VLM + planner on validation batches and collect error metrics."""
+"""Open-loop evaluation of VLM and planner on validation batches."""
 import torch
 from torch.utils.data import DataLoader
 from transformers.feature_extraction_utils import BatchFeature
@@ -8,19 +8,14 @@ from recogdrive_ft.metrics import ade, fde, heading_error
 
 def build_planner_inputs(batch: dict, dtype: torch.dtype, device: str) -> BatchFeature:
     """
-    Build the conditioning inputs of the planner from a collated batch.
+    Build the conditioning inputs of the planner for sampling.
 
-    The planner needs three entries (no "action", because we sample here):
-      "his_traj":       the history poses flattened to 12 numbers per sample
-      "status_feature": the 8 status numbers per sample
-      "state":          status first, then the flattened history (20 numbers)
-    All tensors must be moved to the given device and cast to the given dtype
-    (the planner weights are float32, so float32 is what we pass in practice).
+    "state" is the status followed by the flattened history.
 
-    :param batch: output of collate; uses "history" (B, 4, 3) and "status" (B, 8)
+    :param batch: output of collate, uses "history" (B, 4, 3) and "status" (B, 8)
     :param dtype: dtype of the planner parameters
-    :param device: device the planner lives on
-    :return: BatchFeature with "state" (B, 20), "his_traj" (B, 12), "status_feature" (B, 8)
+    :param device: device of the planner
+    :return: BatchFeature with "state" (B, 20), "his_traj" (B, 12) and "status_feature" (B, 8)
     """
     his_traj = batch["history"].flatten(start_dim=1).to(device=device, dtype=dtype)
     status_feature = batch["status"].to(device=device, dtype=dtype)
@@ -35,23 +30,18 @@ def build_planner_inputs(batch: dict, dtype: torch.dtype, device: str) -> BatchF
 @torch.no_grad()
 def evaluate(vlm, planner, loader: DataLoader, device: str) -> dict[str, torch.Tensor]:
     """
-    Predict the future trajectory for every sample of the loader and measure the error.
+    Predict the trajectory of every sample and measure the error.
 
-    For each batch: encode the images and questions with the frozen VLM
-    (vlm.encode(list of pixel_values per sample, questions) returns the hidden
-    states and a mask), cast the hidden states to the planner dtype, call
-    planner.get_action(vl_features, inputs)["pred_traj"] (shape (B, 8, 3)) and
-    compare it with batch["future"]. The planner must be in eval mode.
+    You can assume that the loader yields batches as built by collate and that the
+    planner is in eval mode.
 
-    You can assume the loader yields dicts as produced by collate.
-
-    :param vlm: object with encode(pixel_values: list[Tensor], questions: list[str])
-    :param planner: the diffusion planner (has get_action)
-    :param loader: DataLoader with collate as collate_fn
-    :param device: device the planner lives on
-    :return: dict with one 1-D tensor per key, one entry per sample in loader order, on the CPU:
-             "ade" (m), "fde" (m), "heading" (rad), "in_range" (bool, True if no waypoint of
-             the true future lies outside the planner's output range)
+    :param vlm: frozen backbone with encode(pixel_values, questions)
+    :param planner: diffusion planner with get_action
+    :param loader: DataLoader that uses collate
+    :param device: device of the planner
+    :return: dict of 1-D CPU tensors, one entry per sample in loader order: "ade" (m),
+             "fde" (m), "heading" (rad) and "in_range" (True if the whole true future
+             lies inside the planner's output range)
     """
     ades, fdes, heading_errors, in_range = [], [], [], []
 
@@ -81,10 +71,12 @@ def evaluate(vlm, planner, loader: DataLoader, device: str) -> dict[str, torch.T
 
 def summarize(values: torch.Tensor) -> dict[str, float]:
     """
-    Summarize one metric over many samples.
+    Summarise one metric over many samples.
 
-    :param values: 1-D tensor with one metric value per sample
-    :return: dict with "mean", "median" and "p95" (95th percentile) as Python floats
+    For an even number of samples the median is the lower of the two middle values.
+
+    :param values: 1-D tensor with one value per sample
+    :return: dict with "mean", "median" and "p95" as floats
     """
     return {
         "mean": values.mean().item(),

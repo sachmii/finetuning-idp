@@ -1,10 +1,10 @@
-"""The frozen InternVL backbone of ReCogDrive: tiles + prompt in, hidden states out.
+"""
+The frozen InternVL backbone of ReCogDrive: tiles and prompt in, hidden states out.
 
-Mirrors RecogDriveBackbone.forward of the upstream repo (recogdrive_backbone.py):
-the same model loading, the same left padding to 2800 tokens, the same position
-ids, and the last hidden state as output. Needs a GPU, so it runs only inside
-Slurm jobs. transformers is imported inside __init__ so that the CPU-only parts
-of this package (and their tests) work without it.
+Loading, left padding to 2800 tokens and position ids follow
+RecogDriveBackbone.forward of the upstream repository. It needs a GPU, so use it
+only inside Slurm jobs. transformers is imported on first use, so the rest of the
+package works without it.
 """
 from pathlib import Path
 
@@ -19,16 +19,16 @@ from recogdrive_ft.vlm_input import (
 
 
 class FrozenVlm:
-    """InternVL-2B in bfloat16, in eval mode, without gradients."""
+    """InternVL-2B in bfloat16, in eval mode and without gradients."""
 
     def __init__(self, checkpoint_path: Path, device: str = "cuda", use_flash_attn: bool = True) -> None:
         """
         Load model and tokenizer.
 
-        :param checkpoint_path: folder ReCogDrive-VLM-2B (contains the modeling code)
-        :param device: where to put the model
-        :param use_flash_attn: upstream default; the model code falls back to plain
-            attention if the flash_attn package is missing (it is missing in our venv)
+        :param checkpoint_path: folder ReCogDrive-VLM-2B with the modeling code
+        :param device: target device
+        :param use_flash_attn: use FlashAttention2; without the package the model falls
+                               back to plain attention
         """
         from transformers import AutoModel, AutoTokenizer
 
@@ -56,12 +56,12 @@ class FrozenVlm:
         self, pixel_values: list[torch.Tensor], questions: list[str]
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
-        Run the backbone on a batch.
+        Run the backbone on one batch.
 
         :param pixel_values: one tensor (tiles, 3, 448, 448) per sample
-        :param questions: one question per sample, see vlm_input.build_question
-        :return: (last hidden state of shape (batch, 2800, 1536) in bfloat16,
-                  attention mask of shape (batch, 2800); 0 marks the left padding)
+        :param questions: one question per sample
+        :return: (last hidden states (B, 2800, 1536) in bfloat16, attention mask (B, 2800)
+                 with 0 for padding)
         """
         if len(pixel_values) != len(questions):
             raise ValueError("need one pixel_values tensor per question")

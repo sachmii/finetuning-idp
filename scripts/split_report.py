@@ -1,10 +1,8 @@
-"""Print the train/val split of the usable CARLA clips and one example sample.
+"""
+Print the train/validation split of the usable clips and one example sample.
 
-Usage:
-    python3 -m scripts.split_report --video-root /bulk/users/$USER/carla_szenarien \
-                            --label-root /bulk/users/$USER/carla_szenarien_labels
-
-Light enough to run directly on ProArt: it reads labels_index.csv and one ego.csv.
+Usage (from the project root, light enough to run directly on ProArt):
+    python3 -m scripts.split_report --video-root ... --label-root ...
 """
 import argparse
 from pathlib import Path
@@ -36,7 +34,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def print_split(train_rows: list[dict], val_rows: list[dict], n_eligible: int) -> None:
-    """Print key, clip and sample counts of both parts and the val share."""
+    """Print the number of keys, clips and samples of both parts."""
     samples = {}
     for name, part in (("train", train_rows), ("val", val_rows)):
         keys = {split_key(r) for r in part}
@@ -52,11 +50,7 @@ def print_split(train_rows: list[dict], val_rows: list[dict], n_eligible: int) -
 
 
 def print_example(rows: list[dict], label_root: Path) -> None:
-    """
-    Load the first clip with at least one anchor and print its first sample.
-
-    Also checks the data: n_steps in the index must equal the row count of ego.csv.
-    """
+    """Print the first sample of a clip and check its length against the index."""
     row = next(r for r in rows if list_anchors(int(r["n_steps"]), ANCHOR_STRIDE))
     ego = load_ego(ego_path(label_root, row))
     if len(ego["x"]) != int(row["n_steps"]):
@@ -70,7 +64,7 @@ def print_example(rows: list[dict], label_root: Path) -> None:
 
 
 def main() -> None:
-    """Split the usable clips, print the counts and one example sample."""
+    """Split the usable clips and print the report."""
     args = parse_args()
 
     rows = read_index(args.video_root)

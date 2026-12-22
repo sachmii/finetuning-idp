@@ -1,14 +1,12 @@
-"""Build the ReCogDrive diffusion planner and load the pretrained weights.
+"""
+Build the ReCogDrive diffusion planner and load its pretrained weights.
 
-The planner code is the unchanged upstream file (read-only). It imports navsim
-and nuplan at the top, but only for the GRPO reward scoring, which supervised
-fine-tuning never calls. Neither package is installed here, so stand-in modules
-are registered for exactly those names before the import; using one of them
-raises an error instead of doing something wrong silently.
+The planner code is the unchanged upstream file. It imports navsim and nuplan
+only for the GRPO reward, which supervised fine-tuning does not use. Both are not
+installed, so stand-in modules are registered that raise an error when used.
 
-Upstream's own loader (ReCogDriveAgent.initialize) skips every checkpoint
-tensor whose name or shape does not match, without a message. load_planner_weights
-is strict instead: a planner that does not match the checkpoint is an error.
+Upstream's loader silently skips tensors that do not match. load_planner_weights
+raises an error instead.
 """
 import importlib
 import sys
@@ -41,17 +39,17 @@ SMALL_EMBEDDING_DIM = 384
 
 
 class _NotAvailable:
-    """Placeholder for a class that only the GRPO training path needs."""
+    """Placeholder for a class that only GRPO training needs."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         raise RuntimeError(f"{type(self).__name__} is not available: it is only needed for GRPO training")
 
 
 class _PlainConfig:
-    """Stand-in for a settings class: it only stores its keyword arguments.
+    """
+    Stand-in for a settings class that only stores its arguments.
 
-    Upstream creates a PDMScorerConfig as a default value whenever a planner
-    config is built, even without GRPO, so this one must be constructible.
+    Needed because upstream creates a PDMScorerConfig even without GRPO.
     """
 
     def __init__(self, **kwargs: Any) -> None:
@@ -59,7 +57,7 @@ class _PlainConfig:
 
 
 def _register_stand_ins() -> None:
-    """Put the stand-in modules into sys.modules (names that already exist are left alone)."""
+    """Register the stand-in modules in sys.modules, keeping existing ones."""
     for module_name, attributes in STAND_INS.items():
         parts = module_name.split(".")
         for i in range(1, len(parts) + 1):
@@ -77,10 +75,10 @@ def _register_stand_ins() -> None:
 
 def import_upstream(upstream_dir: Path = UPSTREAM_DIR) -> types.ModuleType:
     """
-    Import upstream's recogdrive_diffusion_planner module without installing navsim.
+    Import upstream's planner module without installing navsim.
 
-    The upstream folder is registered as the package `recogdrive_upstream`, so its
-    relative imports (.blocks.encoder, .recogdrive_dit) work.
+    The folder is registered as the package recogdrive_upstream, so that its relative
+    imports work.
 
     :param upstream_dir: folder navsim/agents/recogdrive of the upstream repository
     :return: the module recogdrive_diffusion_planner
@@ -95,9 +93,11 @@ def import_upstream(upstream_dir: Path = UPSTREAM_DIR) -> types.ModuleType:
 
 def make_config(upstream_dir: Path = UPSTREAM_DIR) -> Any:
     """
-    Planner configuration of the released "small" model, as ReCogDriveAgent builds it:
-    embedding 384, 8 future poses of (x, y, heading), DDIM sampling with 5 steps, no GRPO.
+    Build the configuration of the released small planner.
 
+    Embedding size 384, 8 future poses (x, y, heading), DDIM with 5 steps, no GRPO.
+
+    :param upstream_dir: folder navsim/agents/recogdrive of the upstream repository
     :return: a ReCogDriveDiffusionPlannerConfig
     """
     module = import_upstream(upstream_dir)
@@ -116,7 +116,7 @@ def make_config(upstream_dir: Path = UPSTREAM_DIR) -> Any:
 
 
 def build_planner(config: Any, upstream_dir: Path = UPSTREAM_DIR) -> torch.nn.Module:
-    """Create a planner with randomly initialised weights on the CPU (float32)."""
+    """Create a randomly initialised float32 planner on the CPU."""
     module = import_upstream(upstream_dir)
     return module.ReCogDriveDiffusionPlanner(config)
 
@@ -125,12 +125,11 @@ def read_checkpoint(path: Path) -> dict[str, torch.Tensor]:
     """
     Read the state dict of a Lightning checkpoint without running pickled code.
 
-    The file also holds omegaconf config objects, so those classes (and a few
-    plain containers the old pickle names) are allowed explicitly; weights_only
-    stays on, so anything else in the file makes the load fail.
+    weights_only stays on; only the omegaconf classes and containers stored in the
+    file are allowed in addition.
 
-    :param path: path to the .ckpt file
-    :return: mapping from name (with the "agent.action_head." prefix) to tensor
+    :param path: path of the .ckpt file
+    :return: dict from tensor name (prefix "agent.action_head.") to tensor
     """
     import collections
     import typing
@@ -149,16 +148,14 @@ def read_checkpoint(path: Path) -> dict[str, torch.Tensor]:
 
 def load_planner_weights(planner: torch.nn.Module, state_dict: dict[str, torch.Tensor]) -> int:
     """
-    Copy checkpoint tensors into the planner, requiring an exact match.
+    Copy the checkpoint tensors into the planner and require an exact match.
 
-    Tensors named agent.action_head.<name> go to the planner's <name>. Tensors
-    under agent.action_head.old_policy. are ignored (reference copy of the RL run).
-    Every other checkpoint tensor and every planner tensor must match in name and
-    shape, otherwise this raises.
+    The reference copy under old_policy is ignored. All other tensors of checkpoint
+    and planner must agree in name and shape.
 
-    :param planner: the planner to fill
+    :param planner: planner to fill
     :param state_dict: as returned by read_checkpoint
-    :return: number of tensors loaded
+    :return: number of loaded tensors
     :raises ValueError: if names or shapes do not match
     """
     planner_state = planner.state_dict()
@@ -190,11 +187,12 @@ def load_planner_weights(planner: torch.nn.Module, state_dict: dict[str, torch.T
 
 def load_planner(checkpoint: Path, device: str = "cpu", upstream_dir: Path = UPSTREAM_DIR) -> torch.nn.Module:
     """
-    Build the released small planner and load its pretrained weights.
+    Build the released small planner and load its weights.
 
-    :param checkpoint: path to ReCogDrive_Diffusion_Planner_2B_RL.ckpt
-    :param device: where to put the planner
-    :return: the planner (float32, training mode as nn.Module creates it)
+    :param checkpoint: path of ReCogDrive_Diffusion_Planner_2B_RL.ckpt
+    :param device: target device
+    :param upstream_dir: folder navsim/agents/recogdrive of the upstream repository
+    :return: float32 planner in training mode
     :raises ValueError: if the checkpoint does not match
     """
     planner = build_planner(make_config(upstream_dir), upstream_dir)

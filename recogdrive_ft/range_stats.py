@@ -1,7 +1,4 @@
-"""Count how many samples leave the planner's normalization range, per origin.
-
-Library part (sampling and counting). The command-line report is scripts/range_report.py.
-"""
+"""Count the samples outside the planner's output range, per origin."""
 import random
 from collections import Counter
 from pathlib import Path
@@ -18,14 +15,14 @@ from recogdrive_ft.target_range import out_of_range_channels
 
 def sample_clips(rows: list[dict], per_origin: int, seed: int) -> list[dict]:
     """
-    Pick a reproducible random sample of clips, the same number from every origin.
+    Draw a reproducible random sample with the same number of clips from every origin.
 
-    Only rows with train_eligible == "True" are considered. An origin with fewer
-    eligible clips than per_origin contributes all of them. No clip appears twice.
+    Only rows with train_eligible == "True" count. An origin with fewer clips
+    contributes all of them, and no clip is drawn twice.
 
-    :param rows: list of index rows (dicts of str)
-    :param per_origin: maximum number of clips to take from each origin
-    :param seed: seed for the random choice; the same seed gives the same sample
+    :param rows: index rows
+    :param per_origin: maximum number of clips per origin
+    :param seed: seed of the random choice
     :return: the chosen rows
     """
     eligible = [row for row in rows if row["train_eligible"] == "True"]
@@ -41,16 +38,12 @@ def sample_clips(rows: list[dict], per_origin: int, seed: int) -> list[dict]:
 
 def count_by_origin(rows: list[dict], label_root: Path) -> dict[str, Counter]:
     """
-    Count, per origin, the samples and how many of them leave the normalization range.
-
-    Every anchor (stride ANCHOR_STRIDE) of every clip is one sample. The counter
-    of an origin has the keys "samples" (all samples), "out" (samples with at
-    least one violated channel) and one key per channel in CHANNELS ("x", "y",
-    "heading") counting the samples that violate that channel.
+    Count per origin the samples and how many of them leave the output range.
 
     :param rows: index rows of the clips to count
     :param label_root: folder carla_szenarien_labels
-    :return: dict mapping origin to its Counter
+    :return: dict from origin to a Counter with "samples", "out" (at least one channel
+             violated) and one count per channel in CHANNELS
     """
     stats: dict[str, Counter] = {}
 

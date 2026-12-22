@@ -1,12 +1,9 @@
-"""Model input of the frozen ReCogDrive VLM: image tiles, prompt and token layout.
+"""
+Inputs of the ReCogDrive VLM: image tiles, prompt and token layout. CPU only.
 
-CPU only, no transformers needed. Everything here copies the behaviour of the
-upstream code so that the planner sees the same input it was trained with:
-  - tiles:  navsim/agents/recogdrive/utils/internvl_preprocess.py (without decord)
-  - prompt: navsim/agents/recogdrive/recogdrive_features.py and recogdrive_backbone.py
-The differences to upstream are only that the image comes as an array (decoded
-from our mp4) instead of a file path, and that the history/command come from our
-own sample dict.
+This copies the upstream behaviour (internvl_preprocess.py, recogdrive_features.py,
+recogdrive_backbone.py), so that the planner sees the input it was trained with.
+The only difference is that images and poses come from our own data.
 """
 import numpy as np
 import torch
@@ -55,7 +52,7 @@ OUTPUT_REQUIREMENTS = (
 
 
 def build_transform(input_size: int) -> T.Compose:
-    """Resize a PIL tile to input_size x input_size, make a tensor, normalise with ImageNet statistics."""
+    """Build the transform that resizes a tile, converts it to a tensor and normalises it (ImageNet)."""
     return T.Compose([
         T.Lambda(lambda img: img.convert("RGB") if img.mode != "RGB" else img),
         T.Resize((input_size, input_size), interpolation=InterpolationMode.BICUBIC),
@@ -67,7 +64,7 @@ def build_transform(input_size: int) -> T.Compose:
 def find_closest_aspect_ratio(
     aspect_ratio: float, target_ratios: list[tuple[int, int]], width: int, height: int, image_size: int
 ) -> tuple[int, int]:
-    """Pick the tile grid (columns, rows) whose ratio is closest to the image's; ties go to the bigger grid if the image is big enough."""
+    """Choose the tile grid closest to the image ratio; on a tie take the larger one if the image is big enough."""
     best_ratio_diff = float("inf")
     best_ratio = (1, 1)
     area = width * height
@@ -88,11 +85,10 @@ def dynamic_preprocess(
     image_size: int = IMAGE_SIZE, use_thumbnail: bool = True,
 ) -> list[Image.Image]:
     """
-    Cut an image into square tiles on a grid that fits its aspect ratio, plus a thumbnail.
+    Cut an image into square tiles on a grid that fits its aspect ratio.
 
-    A 960x600 image (ratio 1.6) gets a 3x2 grid = 6 tiles of 448x448 plus one
-    thumbnail of the whole image = 7 tiles. The thumbnail is only added if there
-    is more than one tile.
+    With more than one tile a thumbnail of the whole image is added, so a 960x600
+    image gives 3x2 tiles plus 1 = 7.
     """
     orig_width, orig_height = image.size
     aspect_ratio = orig_width / orig_height
@@ -117,10 +113,10 @@ def dynamic_preprocess(
 
 def frame_to_pixel_values(frame: np.ndarray) -> torch.Tensor:
     """
-    Turn one decoded RGB frame into the tensor the vision tower expects.
+    Turn an RGB frame into the input tensor of the vision tower.
 
-    :param frame: uint8 array of shape (height, width, 3)
-    :return: float32 tensor of shape (number of tiles, 3, 448, 448); 7 tiles for 960x600
+    :param frame: uint8 array (height, width, 3)
+    :return: float32 tensor (tiles, 3, 448, 448)
     """
     transform = build_transform(IMAGE_SIZE)
     tiles = dynamic_preprocess(Image.fromarray(frame), max_num=MAX_TILES, image_size=IMAGE_SIZE, use_thumbnail=True)
@@ -128,19 +124,18 @@ def frame_to_pixel_values(frame: np.ndarray) -> torch.Tensor:
 
 
 def format_number(n: float, decimal_places: int = 2) -> str:
-    """Format a number as in the upstream prompt: signed with 2 decimals, but "0.0" if its magnitude rounds to 0.01 or less."""
+    """Format like the upstream prompt: signed, 2 decimals, "0.0" if the magnitude rounds to 0.01 or less."""
     return f"{n:+.{decimal_places}f}" if abs(round(n, decimal_places)) > 1e-2 else "0.0"
 
 
 def build_question(history: list[Pose], command: int) -> str:
     """
-    Build the user question of one sample: image placeholder, the 4 history poses
-    and the navigation command, followed by the output requirements.
+    Build the question of one sample from the pose history and the command.
 
     :param history: 4 poses (x, y, yaw), oldest first
-    :param command: 0 = turn left, 1 = go straight, 2 = turn right
-    :return: the question text, containing exactly one "<image>" placeholder
-    :raises ValueError: if the command is not 0, 1 or 2
+    :param command: 0 = left, 1 = straight, 2 = right
+    :return: text with exactly one "<image>" placeholder
+    :raises ValueError: if command is not 0, 1 or 2
     """
     if command not in (0, 1, 2):
         raise ValueError(f"command must be 0, 1 or 2, got {command}")
@@ -162,12 +157,11 @@ def build_query(question: str, num_tiles: int) -> str:
     """
     Wrap a question into the chat template and expand the image placeholder.
 
-    The result is system message, user question, and the opening of the assistant
-    turn. The single "<image>" becomes <img> + num_tiles * 256 context tokens + </img>.
+    "<image>" is replaced by <img>, num_tiles * 256 context tokens and </img>.
 
-    :param question: text containing one "<image>" placeholder
-    :param num_tiles: number of tiles of the image (7 for a 960x600 frame)
-    :return: the text that goes into the tokenizer
+    :param question: text with one "<image>" placeholder
+    :param num_tiles: number of image tiles
+    :return: the text for the tokenizer
     """
     system_prompt = SYSTEM_TEMPLATE.format(system_message=SYSTEM_MESSAGE)
     query = system_prompt + SEP + ROLE_USER + question + SEP + ROLE_ASSISTANT

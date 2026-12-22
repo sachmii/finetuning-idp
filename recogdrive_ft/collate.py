@@ -1,10 +1,4 @@
-"""Turn a list of samples into one batch of tensors.
-
-The DataLoader calls collate with `batch_size` sample dicts (one per
-`dataset[i]`) and passes the result to the training step. A sample here is a
-dict as returned by DrivingDataset.__getitem__, plus the two image keys
-"pixel_values" and "question" (added by the image stage).
-"""
+"""Combine single samples into one batch of tensors."""
 from typing import Any
 
 import torch
@@ -12,25 +6,15 @@ import torch
 
 def collate(samples: list[dict[str, Any]]) -> dict[str, Any]:
     """
-    Stack the fields of B samples into batched tensors.
+    Stack the fields of B samples into one batch, keeping their order.
 
-    The result has the keys (B = len(samples), sample order is kept)
-      "history":             float32 tensor (B, 4, 3)
-      "future":              float32 tensor (B, 8, 3)
-      "status":              float32 tensor (B, 8)
-      "command":             int64 tensor (B,)
-      "t":                   int64 tensor (B,)
-      "future_out_of_range": bool tensor (B, 8)
-      "pixel_values":        tensor (B, tiles, 3, H, W), the sample tensors stacked
-                             (keeps their dtype)
-      "stem":                list of B str
-      "question":            list of B str
-    The values are NOT normalised: the planner normalises the target itself.
+    The values are not normalised, because the planner normalises the target itself.
+    You can assume that all samples have the same number of poses and the same image shape.
 
-    You can assume all samples have the same number of poses and the same image shape.
-
-    :param samples: B sample dicts, B >= 1
-    :return: the batch dict
+    :param samples: B >= 1 sample dicts with images and questions
+    :return: dict with float32 "history" (B, 4, 3), "future" (B, 8, 3) and "status" (B, 8),
+             int64 "command" and "t" (B,), bool "future_out_of_range" (B, 8),
+             "pixel_values" (B, tiles, 3, H, W) and the lists "stem" and "question"
     :raises ValueError: if samples is empty
     """
     if not samples:

@@ -1,11 +1,10 @@
-"""Print, per origin, how many samples leave the planner's normalization range.
+"""
+Print per origin how many samples leave the planner's output range.
 
-Usage from the project root (a sample of clips, light enough for ProArt directly):
-    python3 -m scripts.range_report --video-root /bulk/users/$USER/carla_szenarien \
-                                    --label-root /bulk/users/$USER/carla_szenarien_labels \
-                                    --per-origin 15
+Usage (from the project root, light enough to run directly on ProArt):
+    python3 -m scripts.range_report --video-root ... --label-root ... --per-origin 15
 
-All eligible clips (about 8 400 ego.csv files): only as a Slurm job, and only with --all.
+With --all every eligible clip is read; run that only as a Slurm job.
 """
 import argparse
 from collections import Counter
@@ -17,7 +16,7 @@ from recogdrive_ft.target_range import CHANNELS
 
 
 def print_report(stats: dict[str, Counter]) -> None:
-    """Print one line per origin and a total line: sample count and shares in percent."""
+    """Print sample count and shares for every origin and in total."""
     header = f"{'origin':<24}{'samples':>9}{'out':>8}" + "".join(f"{c:>9}" for c in CHANNELS)
     print(header)
     total = Counter()
@@ -28,7 +27,7 @@ def print_report(stats: dict[str, Counter]) -> None:
 
 
 def format_line(name: str, counts: Counter) -> str:
-    """Format one report line; shares are relative to the samples of that line."""
+    """Format one report line with shares relative to its own samples."""
     samples = counts["samples"]
     shares = [counts[key] / samples if samples else 0.0 for key in ("out", *CHANNELS)]
     return f"{name:<24}{samples:>9}" + "".join(f"{s:>8.1%}" if i == 0 else f"{s:>9.1%}"
@@ -48,7 +47,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Count out-of-range samples per origin and print the report."""
+    """Count the out-of-range samples per origin and print the report."""
     args = parse_args()
     rows = [r for r in select_available(read_index(args.video_root)) if r["train_eligible"] == "True"]
     if not args.all:

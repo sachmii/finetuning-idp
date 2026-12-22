@@ -1,8 +1,8 @@
-"""Add the image input to the samples of a DrivingDataset.
+"""
+Add the VLM inputs to the samples of a DrivingDataset.
 
-DrivingDataset knows poses, command and status. The VLM additionally needs the
-front-camera tiles at the anchor step and the question text; both are built here
-on request, so a DataLoader worker does the decoding in parallel to the GPU.
+The images are decoded on request, so the DataLoader workers do this in parallel
+to the GPU.
 """
 from pathlib import Path
 from typing import Any
@@ -15,14 +15,14 @@ FRAME_WIDTH, FRAME_HEIGHT = 960, 600
 
 
 class ImageDataset:
-    """A DrivingDataset whose samples also carry "pixel_values" and "question"."""
+    """A DrivingDataset whose samples also contain "pixel_values" and "question"."""
 
     def __init__(
         self, base: DrivingDataset, video_root: Path,
         frame_width: int = FRAME_WIDTH, frame_height: int = FRAME_HEIGHT,
     ) -> None:
         """
-        :param base: the dataset that provides poses, command and status
+        :param base: dataset that provides poses, command and status
         :param video_root: folder carla_szenarien
         :param frame_width: width of the front videos in pixels
         :param frame_height: height of the front videos in pixels
@@ -33,15 +33,16 @@ class ImageDataset:
         self.frame_height = frame_height
 
     def __len__(self) -> int:
-        """Number of samples (same as the base dataset)."""
+        """Return the number of samples of the base dataset."""
         return len(self.base)
 
     def __getitem__(self, i: int) -> dict[str, Any]:
         """
-        Build sample i of the base dataset and add
-          "pixel_values": float32 tensor (tiles, 3, 448, 448) of the front frame at the anchor
-          "question": the prompt text, see vlm_input.build_question
+        Build sample i with its image tiles and question.
 
+        :param i: sample number
+        :return: the base sample plus "pixel_values" (tiles, 3, 448, 448), float32, of the
+                 front frame at the anchor, and the prompt "question"
         :raises IndexError: if i is outside the dataset
         """
         sample = self.base[i]

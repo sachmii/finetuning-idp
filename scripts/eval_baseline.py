@@ -1,14 +1,13 @@
-"""Open-loop baseline: the released planner (no fine-tuning) on validation samples (Slurm job only).
+r"""
+Open-loop baseline of the released planner on validation samples (Slurm job only).
 
-Takes every --step-th validation sample, runs the frozen VLM and the planner, and
-prints ADE / FDE / heading error (mean, median, p95) for all samples and for the
-samples whose true future lies inside the planner's output range. The same
-samples are also scored with two trivial predictors without any model:
-"stand still" and "constant velocity" (speed from the last 0.5 s of history).
+Every --step-th validation sample is scored with ADE, FDE and heading error, for
+all samples and for those inside the planner's output range. "Stand still" and
+"constant velocity" are scored on the same samples for comparison.
 
 Usage (inside a Slurm job, from the project root):
     python3 -m scripts.eval_baseline --video-root ... --label-root ... \
-        --vlm-checkpoint ... --planner-checkpoint ... --output-dir /data/$USER/runs/recogdrive-ft/baseline-$SLURM_JOB_ID
+        --vlm-checkpoint ... --planner-checkpoint ... --output-dir ...
 """
 import argparse
 import json
@@ -55,16 +54,14 @@ def parse_args() -> argparse.Namespace:
 
 def trivial_baselines(dataset: DrivingDataset, indices: range) -> dict[str, dict[str, torch.Tensor]]:
     """
-    Score "stand still" and "constant velocity" on the given samples (no images, no model).
+    Score two predictors without a model on the given samples.
 
-    Constant velocity: speed = distance from the pose 0.5 s ago to the current pose,
-    divided by 0.5 s; the car then drives straight along its own x axis with that
-    speed and heading 0.
+    "Constant velocity" drives straight ahead with the speed of the last 0.5 s.
 
-    :param dataset: DrivingDataset (without images)
-    :param indices: which samples of the dataset to use, in the same order as the model run
-    :return: {"stand_still": metrics, "constant_velocity": metrics}, each as returned by
-             evaluate (keys ade, fde, heading; in_range is added by the caller)
+    :param dataset: DrivingDataset without images
+    :param indices: samples to use, in the order of the model run
+    :return: {"stand_still": metrics, "constant_velocity": metrics} with the keys
+             "ade", "fde" and "heading"
     """
     history = torch.tensor([dataset[i]["history"] for i in indices], dtype=torch.float32)   # (N, 4, 3)
     future = torch.tensor([dataset[i]["future"] for i in indices], dtype=torch.float32)     # (N, 8, 3)
@@ -82,7 +79,7 @@ def trivial_baselines(dataset: DrivingDataset, indices: range) -> dict[str, dict
 
 
 def print_table(name: str, metrics: dict[str, torch.Tensor], in_range: torch.Tensor) -> dict:
-    """Print mean / median / p95 of ade, fde, heading for all samples and for in-range samples; return them."""
+    """Print mean, median and p95 of each metric for all and in-range samples, and return them."""
     report = {}
     for subset_name, mask in (("all", torch.ones_like(in_range)), ("in range", in_range)):
         if mask.sum() == 0:
@@ -101,6 +98,7 @@ def print_table(name: str, metrics: dict[str, torch.Tensor], in_range: torch.Ten
 
 
 def main() -> None:
+    """Evaluate the planner and both trivial predictors and save the results."""
     args = parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
