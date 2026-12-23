@@ -1,13 +1,17 @@
 r"""
-Open-loop baseline of the released planner on validation samples (Slurm job only).
+Open-loop evaluation of a planner on validation samples (Slurm job only).
 
 Every --step-th validation sample is scored with ADE, FDE and heading error, for
 all samples and for those inside the planner's output range. "Stand still" and
 "constant velocity" are scored on the same samples for comparison.
 
+Without --trained-checkpoint the released planner is scored (the baseline). With
+it, the weights of our fine-tuned planner replace the released ones.
+
 Usage (inside a Slurm job, from the project root):
     python3 -m scripts.eval_baseline --video-root ... --label-root ... \
-        --vlm-checkpoint ... --planner-checkpoint ... --output-dir ...
+        --vlm-checkpoint ... --planner-checkpoint ... --output-dir ... \
+        [--trained-checkpoint .../last.pt]
 """
 import argparse
 import json
@@ -30,7 +34,7 @@ from recogdrive_ft.data.driving_dataset import DrivingDataset
 from recogdrive_ft.evaluation.evaluate import evaluate, summarize
 from recogdrive_ft.data.image_dataset import ImageDataset
 from recogdrive_ft.evaluation.metrics import ade, fde, heading_error
-from recogdrive_ft.model.planner import load_planner
+from recogdrive_ft.model.planner import load_planner, load_trained_weights
 from recogdrive_ft.model.vlm import FrozenVlm
 
 POSE_SPACING_S = POSE_SPACING_STEPS / 10     # 10 Hz clips
@@ -44,6 +48,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--label-root", type=Path, required=True)
     parser.add_argument("--vlm-checkpoint", type=Path, required=True, help="folder ReCogDrive-VLM-2B")
     parser.add_argument("--planner-checkpoint", type=Path, required=True, help="the planner .ckpt file")
+    parser.add_argument("--trained-checkpoint", type=Path, help="last.pt of a fine-tuning run")
     parser.add_argument("--output-dir", type=Path, required=True, help="created if missing")
     parser.add_argument("--step", type=int, default=50, help="use every step-th validation sample")
     parser.add_argument("--batch-size", type=int, default=4)
@@ -100,6 +105,8 @@ def print_table(name: str, metrics: dict[str, torch.Tensor], in_range: torch.Ten
 def main() -> None:
     """Evaluate the planner and both trivial predictors and save the results."""
     args = parse_args()
+    if args.trained_checkpoint and not args.trained_checkpoint.is_file():
+        raise FileNotFoundError(f"no checkpoint at {args.trained_checkpoint}")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
 
@@ -114,6 +121,11 @@ def main() -> None:
     start = time.perf_counter()
     vlm = FrozenVlm(args.vlm_checkpoint)
     planner = load_planner(args.planner_checkpoint, device="cuda")
+    trained_steps = None
+    if args.trained_checkpoint:
+        trained_steps = load_trained_weights(planner, args.trained_checkpoint)
+        print(f"using trained weights from {args.trained_checkpoint} ({trained_steps} steps)")
+    planner_name = "fine-tuned planner" if args.trained_checkpoint else "released planner"
     planner.eval()
     print(f"loaded VLM and planner in {time.perf_counter() - start:.1f} s")
 
@@ -124,8 +136,10 @@ def main() -> None:
     print("format: mean/median/p95")
 
     trivial = trivial_baselines(base, indices)
-    report = {"num_samples": len(indices), "step": args.step, "seed": args.seed}
-    report["planner"] = print_table("released planner", model, model["in_range"])
+    report = {"num_samples": len(indices), "step": args.step, "seed": args.seed,
+              "trained_checkpoint": str(args.trained_checkpoint) if args.trained_checkpoint else None,
+              "trained_steps": trained_steps}
+    report["planner"] = print_table(planner_name, model, model["in_range"])
     for name, metrics in trivial.items():
         report[name] = print_table(name, metrics, model["in_range"])
 

@@ -11,9 +11,7 @@ def masked_mse(
 ) -> torch.Tensor:
     """
     Compute the mean squared error over the valid waypoints.
-
     Average the squared error over all values of the valid waypoints only.
-    You can assume that at least one waypoint is valid.
 
     :param pred: predicted values (B, T, C)
     :param target: target values (B, T, C)

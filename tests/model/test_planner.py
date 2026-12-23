@@ -11,6 +11,7 @@ from recogdrive_ft.model.planner import (
     build_planner,
     import_upstream,
     load_planner_weights,
+    load_trained_weights,
     make_config,
     read_checkpoint,
 )
@@ -131,3 +132,13 @@ def test_read_checkpoint_refuses_unknown_classes(tmp_path: Path) -> None:
     torch.save({"state_dict": {}, "evil": Unwelcome()}, path)
     with pytest.raises(pickle.UnpicklingError):
         read_checkpoint(path)
+
+
+def test_load_trained_weights_fills_planner_and_returns_steps(tmp_path):
+    trained = torch.nn.Linear(3, 2)
+    torch.save({"planner": trained.state_dict(), "optimizer": {}, "step": 100}, tmp_path / "last.pt")
+    planner = torch.nn.Linear(3, 2)
+
+    assert load_trained_weights(planner, tmp_path / "last.pt") == 100
+    assert torch.equal(planner.weight, trained.weight)
+    assert torch.equal(planner.bias, trained.bias)

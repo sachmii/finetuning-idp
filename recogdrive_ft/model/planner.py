@@ -198,3 +198,18 @@ def load_planner(checkpoint: Path, device: str = "cpu", upstream_dir: Path = UPS
     planner = build_planner(make_config(upstream_dir), upstream_dir)
     load_planner_weights(planner, read_checkpoint(checkpoint))
     return planner.to(device)
+
+
+def load_trained_weights(planner: torch.nn.Module, path: Path) -> int:
+    """
+    Copy the planner weights of a training checkpoint into the planner.
+
+    :param planner: planner to fill, built like the trained one
+    :param path: file written by save_checkpoint
+    :return: number of training steps done when the file was written
+    :raises FileNotFoundError: if there is no file at path
+    :raises RuntimeError: if names or shapes do not match
+    """
+    checkpoint = torch.load(path, map_location="cpu")
+    planner.load_state_dict(checkpoint["planner"])
+    return checkpoint["step"]
