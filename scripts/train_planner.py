@@ -24,6 +24,7 @@ from recogdrive_ft.data.driving_dataset import DrivingDataset
 from recogdrive_ft.data.image_dataset import ImageDataset
 from recogdrive_ft.model.planner import load_planner
 from recogdrive_ft.model.vlm import FrozenVlm
+from recogdrive_ft.training.scheduler import build_scheduler
 from recogdrive_ft.training.train import train
 
 DEVICE = "cuda"
@@ -72,7 +73,8 @@ def main() -> None:
     print(f"loaded VLM and planner in {time.perf_counter() - start:.1f} s")
 
     start = time.perf_counter()
-    steps = train(vlm, planner, loader, optimizer, DEVICE, args.output_dir, args.epochs, args.save_every)
+    scheduler = build_scheduler(optimizer, total_steps=len(loader) * args.epochs, lr=args.lr)
+    steps = train(vlm, planner, loader, optimizer, scheduler, DEVICE, args.output_dir, args.epochs, args.save_every)
     elapsed = time.perf_counter() - start
     samples = len(dataset) * args.epochs
 

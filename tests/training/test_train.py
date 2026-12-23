@@ -86,7 +86,8 @@ def test_vlm_gets_one_tensor_and_one_question_per_sample(planner):
     assert vlm.questions == ["first", "second"]
 
 
-def test_update_uses_only_the_gradient_of_this_batch(planner):
+def test_update_uses_only_the_gradient_of_this_batch(planner, monkeypatch):
+    monkeypatch.setattr(train_module, "MAX_GRAD_NORM", float("inf"))     # compare with a plain SGD step
     reference = copy.deepcopy(planner)
     reference_loss(reference).backward()
     for parameter, other in zip(planner.parameters(), reference.parameters()):
@@ -101,6 +102,23 @@ def test_update_uses_only_the_gradient_of_this_batch(planner):
         assert torch.allclose(new, expected, atol=1e-6)
         changed += int(not torch.equal(new, old))
     assert changed > 0
+
+
+def test_clips_the_gradient_norm_before_the_update(planner, monkeypatch):
+    monkeypatch.setattr(train_module, "MAX_GRAD_NORM", 0.01)
+    optimizer = torch.optim.SGD(planner.parameters(), lr=LR)
+    norms = []
+    original_step = optimizer.step
+
+    def recording_step():
+        grads = [p.grad.norm() for p in planner.parameters() if p.grad is not None]
+        norms.append(torch.stack(grads).norm().item())
+        original_step()
+
+    monkeypatch.setattr(optimizer, "step", recording_step)
+    run_step(planner, optimizer)
+
+    assert norms == [pytest.approx(0.01, rel=1e-3)]
 
 
 def test_checkpoint_restores_weights_optimizer_and_step(tmp_path):
@@ -135,14 +153,31 @@ def test_failed_write_keeps_the_old_checkpoint(tmp_path, monkeypatch):
     assert torch.load(path, weights_only=True)["step"] == 1
 
 
-def run_training(monkeypatch, output_dir, batches, epochs, save_every):
+class RecordingScheduler:
+    """Stand-in scheduler that notes every call in a shared event list."""
+
+    def __init__(self, events):
+        self.events = events
+
+    def step(self):
+        self.events.append("schedule")
+
+
+def run_training(monkeypatch, output_dir, batches, epochs, save_every, events=None):
     """Run train with fake steps that return 6, 5, 4, ... and record the saved step counts."""
     losses = iter([6.0, 5.0, 4.0, 3.0, 2.0, 1.0])
     saved = []
-    monkeypatch.setattr(train_module, "train_step", lambda *args: next(losses))
+    events = [] if events is None else events
+
+    def fake_step(*args):
+        events.append("train")
+        return next(losses)
+
+    monkeypatch.setattr(train_module, "train_step", fake_step)
     monkeypatch.setattr(train_module, "save_checkpoint", lambda path, p, o, step: saved.append((path.name, step)))
     model = torch.nn.Linear(1, 1).eval()
-    steps = train(None, model, list(range(batches)), None, "cpu", output_dir, epochs, save_every)
+    scheduler = RecordingScheduler(events)
+    steps = train(None, model, list(range(batches)), None, scheduler, "cpu", output_dir, epochs, save_every)
     return steps, saved, model
 
 
@@ -167,3 +202,9 @@ def test_train_prints_the_mean_loss_of_each_epoch(monkeypatch, tmp_path, capsys)
     assert len(lines) == 2
     assert lines[0].endswith("mean loss: 5.0000")
     assert lines[1].endswith("mean loss: 2.0000")
+
+
+def test_train_advances_the_scheduler_once_after_every_step(monkeypatch, tmp_path):
+    events = []
+    run_training(monkeypatch, tmp_path, batches=3, epochs=2, save_every=100, events=events)
+    assert events == ["train", "schedule"] * 6

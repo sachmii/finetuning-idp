@@ -4,10 +4,14 @@ from pathlib import Path
 from typing import Any
 
 import torch
+from torch.nn.utils import clip_grad_norm_
 from torch.utils.data import DataLoader
 
 from recogdrive_ft.evaluation.evaluate import build_planner_inputs
 from recogdrive_ft.training.planner_loss import planner_training_loss
+
+
+MAX_GRAD_NORM = 1.0             # upstream trainer: gradient_clip_val
 
 
 def train_step(
@@ -22,7 +26,8 @@ def train_step(
 
     Encode the images with the frozen VLM, compute the masked planner loss against
     the true future, and take one optimizer step. Only gradients of this batch may
-    be used.
+    be used. Before the step, limit the norm of all gradients together to
+    MAX_GRAD_NORM.
 
     You can assume that the planner is in training mode and that the optimizer
     holds its parameters.
@@ -45,7 +50,9 @@ def train_step(
 
     optimizer.zero_grad()
     loss = planner_training_loss(planner, hidden_states, planner_inputs, out_of_range)
+
     loss.backward()
+    clip_grad_norm_(planner.parameters(), MAX_GRAD_NORM)
     optimizer.step()
 
     return loss.item()
@@ -78,6 +85,7 @@ def train(
     planner: torch.nn.Module,
     loader: DataLoader,
     optimizer: torch.optim.Optimizer,
+    scheduler: torch.optim.lr_scheduler.LRScheduler,
     device: str,
     output_dir: Path,
     epochs: int,
@@ -97,6 +105,7 @@ def train(
     :param planner: diffusion planner to train
     :param loader: DataLoader that uses collate
     :param optimizer: optimizer of the planner parameters
+    :param scheduler: learning rate schedule, advanced once after every training step
     :param device: device of the planner
     :param output_dir: folder for the checkpoint, created if missing
     :param epochs: number of passes over the loader
@@ -114,6 +123,7 @@ def train(
 
         for batch in loader:
             loss = train_step(vlm, planner, batch, optimizer, device)
+            scheduler.step()
             step_counter += 1
             losses.append(loss)
 
