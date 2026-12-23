@@ -30,9 +30,10 @@ python3 -m scripts.train_planner \
     --label-root /bulk/users/$USER/carla_szenarien_labels \
     --vlm-checkpoint /bulk/users/$USER/models/recogdrive/ReCogDrive-VLM-2B \
     --planner-checkpoint /bulk/users/$USER/models/recogdrive/ReCogDrive-2B-RL/ReCogDrive_Diffusion_Planner_2B_RL.ckpt \
-    --output-dir /data/$USER/runs/recogdrive-ft/train-measure-$SLURM_JOB_ID \
-    --limit 400
-
+    --limit 400 \
+    --batch-size 16 \
+    --output-dir /data/$USER/runs/recogdrive-ft/train-measure-$SLURM_JOB_ID 
+    
 echo "----------------------------------------------------------------"
 echo "Finished $(date)"
 echo "Check what this actually used:  seff $SLURM_JOB_ID"
