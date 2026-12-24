@@ -22,7 +22,8 @@ import torch
 from torch.utils.data import DataLoader, Subset
 
 from recogdrive_ft.data.collate import collate
-from recogdrive_ft.data.dataset import SPLIT_SEED, VAL_FRACTION, read_index, select_available, split_by_group
+from recogdrive_ft.data.dataset import (SPLIT_SEED, VAL_FRACTION, drop_broken, read_index, select_available,
+                                        split_by_group)
 from recogdrive_ft.data.driving_dataset import DrivingDataset
 from recogdrive_ft.data.image_dataset import ImageDataset
 from recogdrive_ft.model.planner import load_planner
@@ -75,7 +76,7 @@ def main() -> None:
 
     rows = select_available(read_index(args.video_root))
     train_rows, val_rows = split_by_group(rows, VAL_FRACTION, SPLIT_SEED)
-    dataset = ImageDataset(DrivingDataset(train_rows, args.label_root), args.video_root)
+    dataset = ImageDataset(DrivingDataset(drop_broken(train_rows), args.label_root), args.video_root)
     total = len(dataset)
     if args.limit is not None:
         dataset = Subset(dataset, torch.randperm(total)[:args.limit].tolist())

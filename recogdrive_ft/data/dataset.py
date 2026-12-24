@@ -21,6 +21,9 @@ AVAILABLE_ORIGINS = frozenset({
     "yuan_edgar_replay_sft", "yuan_edgar_replay_v1", "yuan_route1_odd",
 })
 
+# front video is incomplete (no moov atom), found by job 4994
+BROKEN_CLIPS = frozenset({"div1000_r3/scenario_766/ego_8007/sumo_edgar"})
+
 # --- ego.csv -----------------------------------------------------------------
 INT_COLUMNS = frozenset({"step", "frame"})   # all other columns are floats
 
@@ -40,6 +43,18 @@ def read_index(video_root: Path) -> list[dict]:
 def select_available(rows: list[dict]) -> list[dict]:
     """Keep only the rows whose origin is listed in AVAILABLE_ORIGINS."""
     return [r for r in rows if r["origin"] in AVAILABLE_ORIGINS]
+
+
+def drop_broken(rows: list[dict]) -> list[dict]:
+    """
+    Remove the clips listed in BROKEN_CLIPS.
+
+    Apply it after split_by_group, so that the split stays the same.
+
+    :param rows: index rows
+    :return: the rows without the broken clips
+    """
+    return [r for r in rows if r["clip_dir"] not in BROKEN_CLIPS]
 
 
 def split_key(row: dict) -> str:

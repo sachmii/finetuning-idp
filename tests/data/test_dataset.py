@@ -11,8 +11,10 @@ from recogdrive_ft.data.dataset import (
     ANCHOR_STRIDE,
     HISTORY_COUNT,
     PREDICTION_COUNT,
+    BROKEN_CLIPS,
     build_poses,
     count_samples,
+    drop_broken,
     ego_path,
     list_anchors,
     load_ego,
@@ -156,3 +158,9 @@ def test_load_ego_converts_types(tmp_path: Path) -> None:
     assert ego["step"] == [0, 1] and ego["frame"] == [1200, 1201]
     assert all(isinstance(v, int) for v in ego["frame"])
     assert ego["x"] == [1.5, 1.8] and isinstance(ego["speed"][0], float)
+
+
+def test_drop_broken_removes_only_the_listed_clips():
+    broken = next(iter(BROKEN_CLIPS))
+    rows = [{"clip_dir": "a"}, {"clip_dir": broken}, {"clip_dir": "b"}]
+    assert drop_broken(rows) == [{"clip_dir": "a"}, {"clip_dir": "b"}]
