@@ -14,9 +14,6 @@ def build_scheduler(optimizer: torch.optim.Optimizer, total_steps: int, lr: floa
     """
     Build upstream's WarmupCosLR for a run of total_steps training steps.
 
-    Upstream steps it once per epoch. We step it once per batch, so its arguments
-    "epochs" and "warmup_epochs" are numbers of steps here.
-
     :param optimizer: optimizer whose learning rate is scheduled
     :param total_steps: number of training steps of the whole run
     :param lr: highest learning rate

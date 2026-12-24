@@ -94,13 +94,6 @@ def train(
     """
     Train the planner for several epochs and save checkpoints on the way.
 
-    One epoch is one pass over the loader. Steps are counted across epochs,
-    starting with 1. After every save_every-th step and after the last step the
-    state is saved to <output_dir>/last.pt. At the end of every epoch print the
-    epoch number, the step count and the mean loss of this epoch.
-
-    You can assume that the loader yields at least one batch.
-
     :param vlm: frozen backbone
     :param planner: diffusion planner to train
     :param loader: DataLoader that uses collate
