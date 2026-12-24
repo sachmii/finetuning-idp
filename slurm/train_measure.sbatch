@@ -8,6 +8,7 @@
 #SBATCH --output=logs/%x-%j.out    #     %x = job name, %j = job id. logs/ must exist!
 
 set -euo pipefail                  # fail loudly rather than limping on
+source slurm/notify.sh            # push message when the job ends
 
 # --- provenance: makes an old log file interpretable ------------------------
 echo "Job $SLURM_JOB_ID on $(hostname), started $(date)"

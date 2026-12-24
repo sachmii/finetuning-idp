@@ -8,6 +8,7 @@
 #SBATCH --output=logs/%x-%j.out    # logs/ muss existieren
 
 set -euo pipefail
+source slurm/notify.sh            # push message when the job ends
 
 echo "Job $SLURM_JOB_ID auf $(hostname), gestartet $(date)"
 echo "GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader)"

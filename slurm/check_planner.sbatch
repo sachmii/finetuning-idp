@@ -7,6 +7,7 @@
 #SBATCH --output=logs/%x-%j.out    # logs/ must exist
 
 set -euo pipefail
+source slurm/notify.sh            # push message when the job ends
 
 echo "Job $SLURM_JOB_ID on $(hostname), started $(date)"
 

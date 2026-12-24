@@ -83,9 +83,6 @@ def train(
     """
     Train the planner for several epochs and save checkpoints on the way.
 
-    "last.pt" holds the newest state. After every epoch, compute the validation
-    loss; "best.pt" holds the state with the lowest one of this run.
-
     :param vlm: frozen backbone
     :param planner: diffusion planner to train
     :param loader: DataLoader of the training samples, uses collate
