@@ -104,7 +104,7 @@ def main() -> None:
 
     print(f"trained {steps} steps in {elapsed:.1f} s: {elapsed / steps:.3f} s per step, "
           f"{elapsed / samples:.3f} s per sample (without validation)")
-    print(f"validation: {val_loader.seconds / args.epochs:.1f} s per epoch")
+    print(f"validation: {val_loader.seconds / (args.epochs + 1):.1f} s per run")     # one before training
     print(f"extrapolated time for one full epoch: {elapsed / samples * total / 3600:.1f} h")
     if DEVICE == "cuda":
         print(f"peak GPU memory: {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB")

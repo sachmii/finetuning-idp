@@ -101,8 +101,11 @@ def train(
 
     step_counter = 0
     planner.train()
-    best_loss = float("inf")
     best_path = output_dir / "best.pt"
+
+    best_loss = validation_loss(vlm, planner, val_loader, device, val_seed)
+    save_checkpoint(best_path, planner, optimizer, step_counter)
+    print(f"Epoch: 0, step count: 0, validation loss: {best_loss:.4f}")
 
     for epoch in range(1, epochs + 1):
         train_losses = []
