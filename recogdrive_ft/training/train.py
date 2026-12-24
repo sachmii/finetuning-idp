@@ -9,6 +9,7 @@ from torch.utils.data import DataLoader
 
 from recogdrive_ft.evaluation.evaluate import build_planner_inputs
 from recogdrive_ft.training.planner_loss import planner_training_loss
+from recogdrive_ft.training.validation import validation_loss
 
 
 MAX_GRAD_NORM = 1.0             # upstream trainer: gradient_clip_val
@@ -23,14 +24,6 @@ def train_step(
 ) -> float:
     """
     Update the planner weights once, using one batch.
-
-    Encode the images with the frozen VLM, compute the masked planner loss against
-    the true future, and take one optimizer step. Only gradients of this batch may
-    be used. Before the step, limit the norm of all gradients together to
-    MAX_GRAD_NORM.
-
-    You can assume that the planner is in training mode and that the optimizer
-    holds its parameters.
 
     :param vlm: frozen backbone with encode(pixel_values, questions)
     :param planner: diffusion planner to train
@@ -62,12 +55,6 @@ def save_checkpoint(path: Path, planner: torch.nn.Module, optimizer: torch.optim
     """
     Save everything that is needed to continue the training later.
 
-    The file holds a dict with the keys "planner" and "optimizer" (their state
-    dicts) and "step". A job can be killed while writing, so an existing file at
-    path must never be left half written.
-
-    You can assume that the folder of path exists.
-
     :param path: target file, e.g. <output_dir>/last.pt
     :param planner: planner to save
     :param optimizer: optimizer to save
@@ -84,25 +71,32 @@ def train(
     vlm: Any,
     planner: torch.nn.Module,
     loader: DataLoader,
+    val_loader: DataLoader,
     optimizer: torch.optim.Optimizer,
     scheduler: torch.optim.lr_scheduler.LRScheduler,
     device: str,
     output_dir: Path,
     epochs: int,
     save_every: int,
+    val_seed: int,
 ) -> int:
     """
     Train the planner for several epochs and save checkpoints on the way.
 
+    "last.pt" holds the newest state. After every epoch, compute the validation
+    loss; "best.pt" holds the state with the lowest one of this run.
+
     :param vlm: frozen backbone
     :param planner: diffusion planner to train
-    :param loader: DataLoader that uses collate
+    :param loader: DataLoader of the training samples, uses collate
+    :param val_loader: DataLoader of the validation samples, uses collate, without shuffling
     :param optimizer: optimizer of the planner parameters
     :param scheduler: learning rate schedule, advanced once after every training step
     :param device: device of the planner
-    :param output_dir: folder for the checkpoint, created if missing
+    :param output_dir: folder for the checkpoints, created if missing
     :param epochs: number of passes over the loader
-    :param save_every: steps between two checkpoints
+    :param save_every: steps between two saves of "last.pt"
+    :param val_seed: seed of the validation loss, the same for every epoch
     :return: total number of training steps
     """
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -110,20 +104,30 @@ def train(
 
     step_counter = 0
     planner.train()
+    best_loss = float("inf")
+    best_path = output_dir / "best.pt"
 
     for epoch in range(1, epochs + 1):
-        losses = []
+        train_losses = []
 
         for batch in loader:
             loss = train_step(vlm, planner, batch, optimizer, device)
             scheduler.step()
             step_counter += 1
-            losses.append(loss)
+            train_losses.append(loss)
 
             if step_counter % save_every == 0:
                 save_checkpoint(checkpoint_path, planner, optimizer, step_counter)
 
-        print(f"Epoch: {epoch}, step count: {step_counter}, mean loss: {sum(losses) / len(losses):.4f}")
+        val_loss = validation_loss(vlm, planner, val_loader, device, val_seed)
+
+        if val_loss < best_loss:
+            save_checkpoint(best_path, planner, optimizer, step_counter)
+            best_loss = val_loss
+
+        mean_loss = sum(train_losses) / len(train_losses)
+        print(f"Epoch: {epoch}, step count: {step_counter}, mean train loss: {mean_loss:.4f}, "
+              f"validation loss: {val_loss:.4f}")
 
     save_checkpoint(checkpoint_path, planner, optimizer, step_counter)
     return step_counter

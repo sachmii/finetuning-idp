@@ -1,8 +1,11 @@
 r"""
 Fine-tune the diffusion planner on the training split with a frozen VLM (Slurm job only).
 
-The checkpoint is written to <output-dir>/last.pt and the arguments to
-<output-dir>/config.json. At the end the time per step and the peak memory are
+The newest state is written to <output-dir>/last.pt, the state with the lowest
+validation loss to <output-dir>/best.pt and the arguments to
+<output-dir>/config.json. The validation uses every --val-step-th validation
+sample, starting in the middle of a step, so that it does not reuse the samples of
+scripts/eval_baseline.py. At the end the time per step and the peak memory are
 printed. Use --limit for a short measurement run.
 
 Usage (inside a Slurm job, from the project root):
@@ -30,6 +33,19 @@ from recogdrive_ft.training.train import train
 DEVICE = "cuda"
 
 
+class TimedLoader:
+    """Iterate over a loader and add up the time spent until it is used up."""
+
+    def __init__(self, loader: DataLoader):
+        self.loader = loader
+        self.seconds = 0.0
+
+    def __iter__(self):
+        start = time.perf_counter()
+        yield from self.loader
+        self.seconds += time.perf_counter() - start
+
+
 def parse_args() -> argparse.Namespace:
     """Parse the command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -45,6 +61,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--save-every", type=int, default=500, help="steps between two checkpoints")
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--val-step", type=int, default=50, help="validate on every n-th validation sample")
     return parser.parse_args()
 
 
@@ -56,7 +73,8 @@ def main() -> None:
     (args.output_dir / "config.json").write_text(json.dumps(config, indent=2))
     torch.manual_seed(args.seed)
 
-    train_rows, _ = split_by_group(select_available(read_index(args.video_root)), VAL_FRACTION, SPLIT_SEED)
+    rows = select_available(read_index(args.video_root))
+    train_rows, val_rows = split_by_group(rows, VAL_FRACTION, SPLIT_SEED)
     dataset = ImageDataset(DrivingDataset(train_rows, args.label_root), args.video_root)
     total = len(dataset)
     if args.limit is not None:
@@ -64,6 +82,11 @@ def main() -> None:
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True, num_workers=args.num_workers,
                         collate_fn=collate)
     print(f"training samples: {total}, using {len(dataset)} -> {len(loader)} steps per epoch")
+    val_base = ImageDataset(DrivingDataset(val_rows, args.label_root), args.video_root)
+    val_dataset = Subset(val_base, range(args.val_step // 2, len(val_base), args.val_step))
+    val_loader = TimedLoader(DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False,
+                                        num_workers=args.num_workers, collate_fn=collate))
+    print(f"validation samples: {len(val_base)}, using {len(val_dataset)}")
 
     start = time.perf_counter()
     vlm = FrozenVlm(args.vlm_checkpoint, device=DEVICE)
@@ -74,17 +97,19 @@ def main() -> None:
 
     start = time.perf_counter()
     scheduler = build_scheduler(optimizer, total_steps=len(loader) * args.epochs, lr=args.lr)
-    steps = train(vlm, planner, loader, optimizer, scheduler, DEVICE, args.output_dir, args.epochs, args.save_every)
-    elapsed = time.perf_counter() - start
+    steps = train(vlm, planner, loader, val_loader, optimizer, scheduler, DEVICE, args.output_dir,
+                  args.epochs, args.save_every, val_seed=args.seed)
+    elapsed = time.perf_counter() - start - val_loader.seconds
     samples = len(dataset) * args.epochs
 
     print(f"trained {steps} steps in {elapsed:.1f} s: {elapsed / steps:.3f} s per step, "
-          f"{elapsed / samples:.3f} s per sample")
+          f"{elapsed / samples:.3f} s per sample (without validation)")
+    print(f"validation: {val_loader.seconds / args.epochs:.1f} s per epoch")
     print(f"extrapolated time for one full epoch: {elapsed / samples * total / 3600:.1f} h")
     if DEVICE == "cuda":
         print(f"peak GPU memory: {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB")
     print(f"peak RAM of the main process: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20:.1f} GiB")
-    print(f"checkpoint: {args.output_dir / 'last.pt'}")
+    print(f"checkpoints: {args.output_dir / 'last.pt'} and {args.output_dir / 'best.pt'}")
 
 
 if __name__ == "__main__":

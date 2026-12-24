@@ -163,9 +163,11 @@ class RecordingScheduler:
         self.events.append("schedule")
 
 
-def run_training(monkeypatch, output_dir, batches, epochs, save_every, events=None):
+def run_training(monkeypatch, output_dir, batches, epochs, save_every, events=None,
+                 val_losses=(3.0, 2.0, 1.0), val_calls=None):
     """Run train with fake steps that return 6, 5, 4, ... and record the saved step counts."""
     losses = iter([6.0, 5.0, 4.0, 3.0, 2.0, 1.0])
+    val_values = iter(val_losses)
     saved = []
     events = [] if events is None else events
 
@@ -173,11 +175,19 @@ def run_training(monkeypatch, output_dir, batches, epochs, save_every, events=No
         events.append("train")
         return next(losses)
 
+    def fake_validation(vlm, planner, loader, device, seed):
+        events.append("validate")
+        if val_calls is not None:
+            val_calls.append((loader, seed))
+        return next(val_values)
+
     monkeypatch.setattr(train_module, "train_step", fake_step)
+    monkeypatch.setattr(train_module, "validation_loss", fake_validation)
     monkeypatch.setattr(train_module, "save_checkpoint", lambda path, p, o, step: saved.append((path.name, step)))
     model = torch.nn.Linear(1, 1).eval()
     scheduler = RecordingScheduler(events)
-    steps = train(None, model, list(range(batches)), None, scheduler, "cpu", output_dir, epochs, save_every)
+    steps = train(None, model, list(range(batches)), "val loader", None, scheduler, "cpu", output_dir,
+                  epochs, save_every, val_seed=SEED)
     return steps, saved, model
 
 
@@ -185,7 +195,7 @@ def test_train_counts_across_epochs_and_saves_on_the_way(monkeypatch, tmp_path):
     output_dir = tmp_path / "a" / "b"
     steps, saved, model = run_training(monkeypatch, output_dir, batches=3, epochs=2, save_every=2)
     assert steps == 6
-    assert [step for _, step in saved][:3] == [2, 4, 6]
+    assert [step for name, step in saved if name == "last.pt"][:3] == [2, 4, 6]
     assert saved[-1] == ("last.pt", 6)
     assert output_dir.is_dir()
     assert model.training
@@ -193,18 +203,35 @@ def test_train_counts_across_epochs_and_saves_on_the_way(monkeypatch, tmp_path):
 
 def test_train_saves_after_the_last_step(monkeypatch, tmp_path):
     _, saved, _ = run_training(monkeypatch, tmp_path, batches=3, epochs=1, save_every=100)
-    assert saved == [("last.pt", 3)]
+    assert [entry for entry in saved if entry[0] == "last.pt"] == [("last.pt", 3)]
 
 
 def test_train_prints_the_mean_loss_of_each_epoch(monkeypatch, tmp_path, capsys):
     run_training(monkeypatch, tmp_path, batches=3, epochs=2, save_every=100)
     lines = capsys.readouterr().out.strip().splitlines()
     assert len(lines) == 2
-    assert lines[0].endswith("mean loss: 5.0000")
-    assert lines[1].endswith("mean loss: 2.0000")
+    assert lines[0].endswith("mean train loss: 5.0000, validation loss: 3.0000")
+    assert lines[1].endswith("mean train loss: 2.0000, validation loss: 2.0000")
 
 
 def test_train_advances_the_scheduler_once_after_every_step(monkeypatch, tmp_path):
     events = []
     run_training(monkeypatch, tmp_path, batches=3, epochs=2, save_every=100, events=events)
-    assert events == ["train", "schedule"] * 6
+    assert events == (["train", "schedule"] * 3 + ["validate"]) * 2
+
+
+def test_train_validates_on_the_validation_loader_with_the_same_seed(monkeypatch, tmp_path):
+    calls = []
+    run_training(monkeypatch, tmp_path, batches=1, epochs=3, save_every=100, val_calls=calls)
+    assert calls == [("val loader", SEED)] * 3
+
+
+@pytest.mark.parametrize("val_losses, best_steps", [
+    ((0.7, 0.5, 0.6), [2, 4]),      # the last epoch is worse
+    ((0.5, 0.6, 0.4), [2, 6]),      # compared with the best so far, not with the previous epoch
+    ((0.5, 0.7, 0.6), [2]),
+    ((0.5, 0.5, 0.5), [2]),         # equal is not better
+])
+def test_train_saves_best_only_after_a_new_lowest_validation_loss(monkeypatch, tmp_path, val_losses, best_steps):
+    _, saved, _ = run_training(monkeypatch, tmp_path, batches=2, epochs=3, save_every=100, val_losses=val_losses)
+    assert [step for name, step in saved if name == "best.pt"] == best_steps
