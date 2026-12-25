@@ -8,9 +8,14 @@ sample, starting in the middle of a step, so that it does not reuse the samples 
 scripts/eval_baseline.py. At the end the time per step and the peak memory are
 printed. Use --limit for a short measurement run.
 
+With --extra-video-root and --extra-label-root, all train-eligible samples of
+--extra-origin from a second index are added to the training data. --limit and the
+validation only concern the main data, so both stay the same as without them.
+
 Usage (inside a Slurm job, from the project root):
     python3 -m scripts.train_planner --video-root ... --label-root ... \
         --vlm-checkpoint ... --planner-checkpoint ... --output-dir ... [--limit 400]
+        [--extra-video-root ... --extra-label-root ...]
 """
 import argparse
 import json
@@ -19,7 +24,7 @@ import time
 from pathlib import Path
 
 import torch
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import ConcatDataset, DataLoader, Subset
 
 from recogdrive_ft.data.collate import collate
 from recogdrive_ft.data.dataset import (SPLIT_SEED, VAL_FRACTION, drop_broken, read_index, select_available,
@@ -63,7 +68,29 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--val-step", type=int, default=50, help="validate on every n-th validation sample")
-    return parser.parse_args()
+    parser.add_argument("--extra-video-root", type=Path, default=None, help="video root of the additional data")
+    parser.add_argument("--extra-label-root", type=Path, default=None, help="label root of the additional data")
+    parser.add_argument("--extra-origin", default="carla_town05", help="only rows of this origin are added")
+    args = parser.parse_args()
+    if (args.extra_video_root is None) != (args.extra_label_root is None):
+        parser.error("--extra-video-root and --extra-label-root must be given together")
+    return args
+
+
+def load_extra(video_root: Path, label_root: Path, origin: str) -> ImageDataset:
+    """
+    Build the additional training data: every train-eligible clip of one origin.
+
+    :param video_root: folder with labels_index.csv and the videos
+    :param label_root: folder with the ego.csv files
+    :param origin: only rows with this origin are used
+    :return: the dataset over all samples of these clips
+    :raises ValueError: if no row matches
+    """
+    rows = [r for r in read_index(video_root) if r["origin"] == origin and r["train_eligible"] == "True"]
+    if not rows:
+        raise ValueError(f"no train-eligible clip of origin {origin} in {video_root}")
+    return ImageDataset(DrivingDataset(rows, label_root), video_root)
 
 
 def main() -> None:
@@ -80,6 +107,11 @@ def main() -> None:
     total = len(dataset)
     if args.limit is not None:
         dataset = Subset(dataset, torch.randperm(total)[:args.limit].tolist())
+    if args.extra_video_root is not None:
+        extra = load_extra(args.extra_video_root, args.extra_label_root, args.extra_origin)
+        print(f"additional samples ({args.extra_origin}): {len(extra)}")
+        total += len(extra)
+        dataset = ConcatDataset([dataset, extra])
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True, num_workers=args.num_workers,
                         collate_fn=collate)
     print(f"training samples: {total}, using {len(dataset)} -> {len(loader)} steps per epoch")
