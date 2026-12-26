@@ -18,6 +18,8 @@ echo "----------------------------------------------------------------"
 
 # --- environment ------------------------------------------------------------
 source ~/envs/recogdrive-ft/bin/activate
+# FLASH=1: VLM with FlashAttention, installed outside the venv so that other runs stay unchanged
+if [ "${FLASH:-0}" = 1 ]; then export PYTHONPATH=$HOME/envs/flash-attn-addon; fi
 
 # --- don't oversubscribe the CPU --------------------------------------------
 # Without this, every BLAS call tries to use all 32 threads regardless of what

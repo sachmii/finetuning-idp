@@ -132,6 +132,10 @@ def main() -> None:
     if DEVICE == "cuda":
         torch.cuda.set_per_process_memory_fraction(GPU_MEMORY_FRACTION)
     vlm = FrozenVlm(args.vlm_checkpoint, device=DEVICE)
+    attention = vlm.model.config.llm_config._attn_implementation
+    print(f"VLM attention: {attention}")
+    config["vlm_attention"] = attention
+    (args.output_dir / "config.json").write_text(json.dumps(config, indent=2))
     planner = load_planner(args.planner_checkpoint, device=DEVICE)
     # optimizer settings of the upstream supervised recipe
     optimizer = torch.optim.AdamW(planner.parameters(), lr=args.lr, weight_decay=1e-4, betas=(0.9, 0.95))
