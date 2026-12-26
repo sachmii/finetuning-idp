@@ -2,9 +2,9 @@
 #SBATCH --job-name=train-town05
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=8
-#SBATCH --gres=gpu:1
+#SBATCH --gres=shard:rtxpro6000:60
 #SBATCH --mem=32G
-#SBATCH --time=08:00:00
+#SBATCH --time=16:00:00
 #SBATCH --output=logs/%x-%j.out    #     %x = job name, %j = job id. logs/ must exist!
 
 set -euo pipefail                  # fail loudly rather than limping on
@@ -14,6 +14,7 @@ source slurm/notify.sh            # push message when the job ends
 echo "Job $SLURM_JOB_ID on $(hostname), started $(date)"
 echo "GPU:    $(nvidia-smi --query-gpu=name --format=csv,noheader)"
 echo "Commit: $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git repo')"
+echo "Extra arguments: $*"
 git status --short               # uncommitted changes are part of this run
 echo "----------------------------------------------------------------"
 
@@ -38,7 +39,8 @@ python3 -m scripts.train_planner \
     --extra-video-root /bulk/users/$USER/carla_town_curves/mass_v3 \
     --extra-label-root /bulk/users/$USER/carla_town_curves/mass_v3 \
     --extra-origin carla_town05 \
-    --output-dir /data/$USER/runs/recogdrive-ft/train-town05-$SLURM_JOB_ID
+    --output-dir /data/$USER/runs/recogdrive-ft/train-town05-$SLURM_JOB_ID \
+    "$@"                             # e.g. --resume <run>/last.pt
     
 echo "----------------------------------------------------------------"
 echo "Finished $(date)"

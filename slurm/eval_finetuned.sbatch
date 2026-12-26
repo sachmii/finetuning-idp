@@ -32,7 +32,7 @@ python3 -m scripts.eval_baseline \
     --vlm-checkpoint /bulk/users/$USER/models/recogdrive/ReCogDrive-VLM-2B \
     --planner-checkpoint /bulk/users/$USER/models/recogdrive/ReCogDrive-2B-RL/ReCogDrive_Diffusion_Planner_2B_RL.ckpt \
     --output-dir /data/$USER/runs/recogdrive-ft/finetuned-$SLURM_JOB_ID \
-    --trained-checkpoint /data/$USER/runs/recogdrive-ft/train-full-4996/best.pt
+    --trained-checkpoint "${1:-/data/$USER/runs/recogdrive-ft/train-full-4996/best.pt}"   # optional: another best.pt
 
 echo "----------------------------------------------------------------"
 echo "Finished $(date)"

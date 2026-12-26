@@ -12,10 +12,14 @@ With --extra-video-root and --extra-label-root, all train-eligible samples of
 --extra-origin from a second index are added to the training data. --limit and the
 validation only concern the main data, so both stay the same as without them.
 
+With --resume, training continues from a last.pt of an interrupted run with the
+same data arguments, epochs, batch size and learning rate. The samples of the
+interrupted epoch are reshuffled, so some of them are seen twice and some not at all.
+
 Usage (inside a Slurm job, from the project root):
     python3 -m scripts.train_planner --video-root ... --label-root ... \
         --vlm-checkpoint ... --planner-checkpoint ... --output-dir ... [--limit 400]
-        [--extra-video-root ... --extra-label-root ...]
+        [--extra-video-root ... --extra-label-root ...] [--resume <run>/last.pt]
 """
 import argparse
 import json
@@ -33,10 +37,12 @@ from recogdrive_ft.data.driving_dataset import DrivingDataset
 from recogdrive_ft.data.image_dataset import ImageDataset
 from recogdrive_ft.model.planner import load_planner
 from recogdrive_ft.model.vlm import FrozenVlm
+from recogdrive_ft.training.checkpoint import load_checkpoint
 from recogdrive_ft.training.scheduler import build_scheduler
 from recogdrive_ft.training.train import train
 
 DEVICE = "cuda"
+GPU_MEMORY_FRACTION = 0.55      # cap (about 52 GiB of 96): the card is shared with other jobs
 
 
 class TimedLoader:
@@ -71,6 +77,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--extra-video-root", type=Path, default=None, help="video root of the additional data")
     parser.add_argument("--extra-label-root", type=Path, default=None, help="label root of the additional data")
     parser.add_argument("--extra-origin", default="carla_town05", help="only rows of this origin are added")
+    parser.add_argument("--resume", type=Path, default=None, help="last.pt of the run to continue")
     args = parser.parse_args()
     if (args.extra_video_root is None) != (args.extra_label_root is None):
         parser.error("--extra-video-root and --extra-label-root must be given together")
@@ -122,6 +129,8 @@ def main() -> None:
     print(f"validation samples: {len(val_base)}, using {len(val_dataset)}")
 
     start = time.perf_counter()
+    if DEVICE == "cuda":
+        torch.cuda.set_per_process_memory_fraction(GPU_MEMORY_FRACTION)
     vlm = FrozenVlm(args.vlm_checkpoint, device=DEVICE)
     planner = load_planner(args.planner_checkpoint, device=DEVICE)
     # optimizer settings of the upstream supervised recipe
@@ -130,14 +139,26 @@ def main() -> None:
 
     start = time.perf_counter()
     scheduler = build_scheduler(optimizer, total_steps=len(loader) * args.epochs, lr=args.lr)
+    start_step = 0
+    if args.resume is not None:
+        start_step = load_checkpoint(args.resume, planner, optimizer)
+        for _ in range(start_step):         # the schedule only depends on the step number
+            scheduler.step()
+        torch.manual_seed(args.seed + start_step)     # not the sample order of epoch 1 again
+        print(f"resumed from {args.resume} at step {start_step}, lr {optimizer.param_groups[0]['lr']:.2e}")
+    total_steps = len(loader) * args.epochs
+    if start_step >= total_steps:
+        print(f"nothing left to train: {start_step} of {total_steps} steps done")
+        return
     steps = train(vlm, planner, loader, val_loader, optimizer, scheduler, DEVICE, args.output_dir,
-                  args.epochs, args.save_every, val_seed=args.seed)
+                  args.epochs, args.save_every, val_seed=args.seed, start_step=start_step)
     elapsed = time.perf_counter() - start - val_loader.seconds
-    samples = len(dataset) * args.epochs
+    run_steps = steps - start_step
+    samples = run_steps * args.batch_size
 
-    print(f"trained {steps} steps in {elapsed:.1f} s: {elapsed / steps:.3f} s per step, "
+    print(f"trained {run_steps} steps in {elapsed:.1f} s: {elapsed / run_steps:.3f} s per step, "
           f"{elapsed / samples:.3f} s per sample (without validation)")
-    print(f"validation: {val_loader.seconds / (args.epochs + 1):.1f} s per run")     # one before training
+    print(f"validation: {val_loader.seconds / (1 + args.epochs - start_step // len(loader)):.1f} s per run")     # one before training
     print(f"extrapolated time for one full epoch: {elapsed / samples * total / 3600:.1f} h")
     if DEVICE == "cuda":
         print(f"peak GPU memory: {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB")

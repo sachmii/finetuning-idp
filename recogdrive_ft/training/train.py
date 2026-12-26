@@ -1,5 +1,6 @@
 """Supervised fine-tuning of the diffusion planner with a frozen VLM."""
 import os
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -79,9 +80,13 @@ def train(
     epochs: int,
     save_every: int,
     val_seed: int,
+    start_step: int = 0,
 ) -> int:
     """
     Train the planner for several epochs and save checkpoints on the way.
+
+    A resumed run (start_step > 0) only does the steps that are left of epochs * len(loader).
+    Planner, optimizer and scheduler must already be in the state of start_step.
 
     :param vlm: frozen backbone
     :param planner: diffusion planner to train
@@ -94,23 +99,29 @@ def train(
     :param epochs: number of passes over the loader
     :param save_every: steps between two saves of "last.pt"
     :param val_seed: seed of the validation loss, the same for every epoch
-    :return: total number of training steps
+    :param start_step: training steps already done by an earlier run
+    :return: total number of training steps, including start_step
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_path = output_dir / "last.pt"
 
-    step_counter = 0
+    step_counter = start_step
+    finished_epochs, done_in_epoch = divmod(start_step, len(loader))
     planner.train()
     best_path = output_dir / "best.pt"
 
     best_loss = validation_loss(vlm, planner, val_loader, device, val_seed)
     save_checkpoint(best_path, planner, optimizer, step_counter)
-    print(f"Epoch: 0, step count: 0, validation loss: {best_loss:.4f}")
+    print(f"Epoch: {finished_epochs}, step count: {step_counter}, validation loss: {best_loss:.4f}")
 
-    for epoch in range(1, epochs + 1):
+    for epoch in range(finished_epochs + 1, epochs + 1):
         train_losses = []
+        batches = loader
+        if done_in_epoch:           # only the rest of the interrupted epoch
+            batches = islice(loader, len(loader) - done_in_epoch)
+            done_in_epoch = 0
 
-        for batch in loader:
+        for batch in batches:
             loss = train_step(vlm, planner, batch, optimizer, device)
             scheduler.step()
             step_counter += 1

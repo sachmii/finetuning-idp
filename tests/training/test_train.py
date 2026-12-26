@@ -236,3 +236,20 @@ def test_train_validates_on_the_validation_loader_with_the_same_seed(monkeypatch
 def test_train_saves_best_only_after_a_new_lowest_validation_loss(monkeypatch, tmp_path, val_losses, best_steps):
     _, saved, _ = run_training(monkeypatch, tmp_path, batches=2, epochs=3, save_every=100, val_losses=val_losses)
     assert [step for name, step in saved if name == "best.pt"] == best_steps
+
+
+@pytest.mark.parametrize("start_step, expected", [(0, 6), (3, 3), (4, 2), (6, 0)])
+def test_resumed_run_does_only_the_remaining_steps(monkeypatch, tmp_path, start_step, expected):
+    seen = []
+    monkeypatch.setattr(train_module, "train_step", lambda vlm, planner, batch, *args: seen.append(batch) or 0.0)
+    monkeypatch.setattr(train_module, "validation_loss", lambda *args: 1.0)
+    model = torch.nn.Linear(1, 1)
+    optimizer = torch.optim.SGD(model.parameters(), lr=LR)
+    scheduler = torch.optim.lr_scheduler.ConstantLR(optimizer)
+
+    steps = train(None, model, [0, 1, 2], None, optimizer, scheduler, "cpu", tmp_path,
+                  epochs=2, save_every=100, val_seed=0, start_step=start_step)
+
+    assert steps == 6
+    assert len(seen) == expected
+    assert torch.load(tmp_path / "last.pt")["step"] == 6
