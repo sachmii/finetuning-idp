@@ -23,7 +23,8 @@ def history_frames(ego: EgoColumns, t: int) -> list[int]:
     :param t: anchor step, must be valid
     :return: HISTORY_COUNT frame indices, oldest first, the last one is the anchor
     """
-    raise NotImplementedError  # TODO
+    history_idx = range(t - (HISTORY_COUNT - 1) * POSE_SPACING_STEPS, t + 1, POSE_SPACING_STEPS)
+    return [ego["frame"][i] for i in history_idx]
 
 
 def read_views(
@@ -41,4 +42,13 @@ def read_views(
     :return: uint8 array (cameras, frames, height, width, 3) in the given order
     :raises ValueError: if cameras is empty or a video does not contain the frames
     """
-    raise NotImplementedError  # TODO
+    if len(cameras) == 0:
+        raise ValueError(f"Cameras {cameras} is empty")
+    
+    video_paths = [video_path(video_root, row, camera) for camera in cameras]
+
+    views = []
+    for path in video_paths:
+        views.append(read_frames(path, frames, width, height))
+
+    return np.stack(views)
