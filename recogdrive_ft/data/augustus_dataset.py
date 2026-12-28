@@ -17,6 +17,7 @@ from recogdrive_ft.data.driving_dataset import build_sample_index
 
 IGNORE_LABEL = -100             # positions the text loss skips
 FRAME_WIDTH, FRAME_HEIGHT = 960, 600
+MAX_FORWARD_M = 50.0            # the checkpoint's action normalisation ends here
 
 
 def to_sample(inputs: dict, actions: Any, pad_id: int) -> dict:
@@ -41,14 +42,14 @@ class AugustusDataset:
     def __init__(
         self, rows: list[dict], video_root: Path, label_root: Path, rig_views: dict,
         processor: Any, template: str, stride: int = ANCHOR_STRIDE,
-        max_forward_m: float | None = None,
+        max_forward_m: float | None = MAX_FORWARD_M,
     ) -> None:
         """
         :param rows: index rows of clips recorded with the same rig
         :param rig_views: the "views" of that rig in carla_szenarien/rig.json
         :param processor: AUGUstus processor
         :param template: content of prompts/default.txt
-        :param max_forward_m: drop samples whose last future pose is further ahead
+        :param max_forward_m: drop samples whose last future pose is further ahead, None keeps all
         """
         self.rows = rows
         self.video_root = video_root
