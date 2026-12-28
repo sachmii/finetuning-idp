@@ -16,15 +16,11 @@ COMMAND_LATERAL_M = 2.0
 
 def command_from_path(ego: EgoColumns, t: int) -> str:
     """
-    Return the driving command from where the vehicle is after COMMAND_DISTANCE_M.
+    Driving command, judged by where the vehicle is 20 m further along its path.
 
-    Follow the driven path from step t and add up the distances between consecutive
-    positions. Take the first step at which COMMAND_DISTANCE_M is reached, or the last
-    step of the clip if it never is. Its sideways position in the ego frame of step t
-    decides: more than COMMAND_LATERAL_M to the left or right is a turn.
+    More than 2 m to the side counts as a turn. Near the end of a clip the last step
+    is used instead.
 
-    :param ego: columns as returned by load_ego
-    :param t: anchor step
     :return: "TURN LEFT", "GO FORWARD" or "TURN RIGHT"
     """
     i = t
@@ -46,13 +42,8 @@ def command_from_path(ego: EgoColumns, t: int) -> str:
 
 def format_state(ego: EgoColumns, t: int) -> str:
     """
-    Describe velocity and acceleration at step t.
-
-    Format: "vx: 1.00 m/s, vy: 0.00 m/s, ax: 0.50 m/s², ay: -0.20 m/s²".
-
-    :param ego: columns as returned by load_ego
-    :param t: anchor step
-    :return: the text, all values with two decimals
+    Velocity and acceleration at step t, written as in the training data, e.g.
+    "vx: 1.00 m/s, vy: 0.00 m/s, ax: 0.50 m/s², ay: -0.20 m/s²".
     """
     vx, vy = ego_velocity(ego, t)
     ax, ay = ego_acceleration(ego, t)
@@ -61,28 +52,16 @@ def format_state(ego: EgoColumns, t: int) -> str:
 
 def format_history(history: list[Pose]) -> str:
     """
-    Write the history poses as a list of [x, y, heading] lists.
+    History poses as text, e.g. "[[-5.2, 0.01, 0.0], [0.0, 0.0, 0.0]]".
 
-    Format: "[[-5.2, 0.01, 0.0], [0.0, 0.0, 0.0]]". Values are rounded to two
-    decimals, and there is no "-0.0".
-
-    :param history: (x, y, yaw) in the ego frame, oldest first
-    :return: the text
+    Adding 0.0 turns a rounded -0.0 into 0.0.
     """
     return str([[round(value, 2) + 0.0 for value in row] for row in history])
 
 
 def build_prompt(template: str, ego: EgoColumns, t: int) -> str:
     """
-    Fill the prompt template for the sample at step t.
-
-    The template has the fields {driving_command}, {ego_dynamic_state} and
-    {historical_x_y_angle}.
-
-    :param template: content of prompts/default.txt
-    :param ego: columns as returned by load_ego
-    :param t: anchor step, must be valid
-    :return: the prompt
+    Complete prompt for step t, filled into the text of prompts/default.txt.
     """
     history, _ = build_poses(ego, t)
     command = command_from_path(ego, t)

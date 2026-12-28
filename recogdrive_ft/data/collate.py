@@ -6,12 +6,11 @@ import torch
 
 def collate(samples: list[dict[str, Any]]) -> dict[str, Any]:
     """
-    Stack the fields of B samples into one batch, keeping their order.
+    Stack B samples into one batch, keeping their order.
 
-    The values are not normalised, because the planner normalises the target itself.
-    You can assume that all samples have the same number of poses and the same image shape.
+    Nothing is normalised here, the planner does that itself. All samples need the same
+    number of poses and the same image shape.
 
-    :param samples: B >= 1 sample dicts with images and questions
     :return: dict with float32 "history" (B, 4, 3), "future" (B, 8, 3) and "status" (B, 8),
              int64 "command" and "t" (B,), bool "future_out_of_range" (B, 8),
              "pixel_values" (B, tiles, 3, H, W) and the lists "stem" and "question"

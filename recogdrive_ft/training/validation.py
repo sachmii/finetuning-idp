@@ -16,21 +16,11 @@ def validation_loss(
     seed: int,
 ) -> float:
     """
-    Compute the mean planner loss over all valid waypoints of the loader.
+    Mean planner loss over all valid waypoints of the loader.
 
-    Every valid waypoint counts equally. Noise and diffusion time steps depend
-    only on seed, so equal weights and data give an equal value. Do not change
-    weights or gradients, and leave the planner mode and the random state as
-    they were before the call.
-
-    You can assume that every batch has at least one valid waypoint.
-
-    :param vlm: frozen backbone with encode(pixel_values, questions)
-    :param planner: diffusion planner
-    :param loader: DataLoader that uses collate, without shuffling
-    :param device: device of the planner
-    :param seed: seed for noise and time steps
-    :return: the loss as a float
+    Noise and time steps depend only on seed, so the same weights give the same value.
+    Weights, gradients, planner mode and random state are left as they were. Every
+    batch needs at least one valid waypoint.
     """
     with torch.random.fork_rng():
         torch.manual_seed(seed)

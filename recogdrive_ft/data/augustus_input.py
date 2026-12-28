@@ -17,7 +17,9 @@ CAMERA_FOCAL = CAMERA_WIDTH / 2 / np.tan(np.radians(63.71026476489851) / 2)   # 
 
 
 def camera(yaw: float, pitch: float, roll: float) -> dict:
-    """Return one AUGUstus camera in the format of reproject."""
+    """
+    One AUGUstus camera as a dict for reproject.
+    """
     return {
         "yaw": yaw, "pitch": pitch, "roll": roll, "fx": CAMERA_FOCAL, "fy": CAMERA_FOCAL,
         "cx": CAMERA_WIDTH / 2, "cy": CAMERA_HEIGHT / 2, "width": CAMERA_WIDTH, "height": CAMERA_HEIGHT,
@@ -38,12 +40,11 @@ SIDE_COLUMNS = slice(208, 752)   # left and right: centre part, 544 px wide
 
 def stitch_views(views: np.ndarray) -> np.ndarray:
     """
-    Crop the three views and put them side by side: left, front, right.
+    Crop the three views and join them from left to right.
 
-    :param views: uint8 array (3, frames, CAMERA_HEIGHT, CAMERA_WIDTH, 3), cameras
-        in the order of multiview.SURROUND_FRONT
+    :param views: uint8 array (3, frames, 560, 960, 3), ordered as SURROUND_FRONT
     :return: uint8 array (frames, 512, 2048, 3)
-    :raises ValueError: if views does not have three cameras of the expected size
+    :raises ValueError: for a different number of cameras or image size
     """
     if views.ndim != 5 or views.shape[0] != 3 or views.shape[2:] != (CAMERA_HEIGHT, CAMERA_WIDTH, 3):
         raise ValueError(f"views must be (3, frames, {CAMERA_HEIGHT}, {CAMERA_WIDTH}, 3), got {views.shape}")
@@ -59,22 +60,18 @@ def stitch_views(views: np.ndarray) -> np.ndarray:
 
 def recording_maps(rig_views: dict) -> list[SamplingMap]:
     """
-    Compute the maps from the recorded cameras to the AUGUstus cameras.
+    Sampling maps from our recorded cameras to the AUGUstus cameras.
 
-    They depend only on the rig, so compute them once and reuse them for all samples.
+    They only depend on the rig, so one call covers all samples.
 
-    :param rig_views: "views" of one rig in carla_szenarien/rig.json
-    :return: one map per camera, in the order of SURROUND_FRONT
+    :param rig_views: the "views" of a rig in carla_szenarien/rig.json
     """
     return [sampling_map(rig_views[name], CAMERAS[name]) for name in SURROUND_FRONT]
 
 
 def to_augustus_cameras(views: np.ndarray, maps: list[SamplingMap]) -> np.ndarray:
     """
-    Convert recorded views into the views of the AUGUstus cameras.
-
-    :param views: uint8 array (3, frames, height, width, 3) from multiview.read_views
-    :param maps: result of recording_maps
-    :return: uint8 array (3, frames, CAMERA_HEIGHT, CAMERA_WIDTH, 3), input of stitch_views
+    Re-render recorded views (3, frames, height, width, 3) as the AUGUstus cameras
+    would see them.
     """
     return np.stack([remap(images, mapping) for images, mapping in zip(views, maps, strict=True)])

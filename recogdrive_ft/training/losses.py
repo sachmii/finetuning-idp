@@ -10,13 +10,11 @@ def masked_mse(
     valid: torch.Tensor,
 ) -> torch.Tensor:
     """
-    Compute the mean squared error over the valid waypoints.
-    Average the squared error over all values of the valid waypoints only.
+    Mean squared error over the valid waypoints only.
 
-    :param pred: predicted values (B, T, C)
-    :param target: target values (B, T, C)
-    :param valid: bool tensor (B, T), True means the waypoint counts
-    :return: scalar tensor
+    :param pred: (B, T, C)
+    :param target: (B, T, C)
+    :param valid: bool (B, T), True means the waypoint counts
     """
     squared_error = F.mse_loss(pred, target, reduction='none')
     masked_error = squared_error * valid.unsqueeze(-1)

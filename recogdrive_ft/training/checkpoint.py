@@ -7,12 +7,10 @@ import torch
 
 def load_checkpoint(path: Path, planner: torch.nn.Module, optimizer: torch.optim.Optimizer) -> int:
     """
-    Restore planner and optimizer in place from a checkpoint.
-    A file written on a GPU must also load on a machine without one.
+    Restore planner and optimizer in place from a file written by save_checkpoint.
 
-    :param path: file written by save_checkpoint
-    :param planner: planner built like the saved one
-    :param optimizer: optimizer built like the saved one
+    Checkpoints written on a GPU also load on machines without one.
+
     :return: number of training steps done when the file was written
     :raises FileNotFoundError: if there is no file at path
     """

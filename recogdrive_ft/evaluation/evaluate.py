@@ -8,14 +8,10 @@ from recogdrive_ft.evaluation.metrics import ade, fde, heading_error
 
 def build_planner_inputs(batch: dict, dtype: torch.dtype, device: str) -> BatchFeature:
     """
-    Build the conditioning inputs of the planner for sampling.
+    Conditioning of the planner for sampling.
 
-    "state" is the status followed by the flattened history.
-
-    :param batch: output of collate, uses "history" (B, 4, 3) and "status" (B, 8)
-    :param dtype: dtype of the planner parameters
-    :param device: device of the planner
-    :return: BatchFeature with "state" (B, 20), "his_traj" (B, 12) and "status_feature" (B, 8)
+    "state" (B, 20) is the status followed by the flattened history. "his_traj" (B, 12)
+    and "status_feature" (B, 8) are passed on as well.
     """
     his_traj = batch["history"].flatten(start_dim=1).to(device=device, dtype=dtype)
     status_feature = batch["status"].to(device=device, dtype=dtype)
@@ -30,16 +26,11 @@ def build_planner_inputs(batch: dict, dtype: torch.dtype, device: str) -> BatchF
 @torch.no_grad()
 def evaluate(vlm, planner, loader: DataLoader, device: str) -> dict[str, torch.Tensor]:
     """
-    Predict the trajectory of every sample and measure the error.
+    Predict every sample of the loader and measure the errors.
 
-    You can assume that the loader yields batches as built by collate and that the
-    planner is in eval mode.
+    The planner has to be in eval mode.
 
-    :param vlm: frozen backbone with encode(pixel_values, questions)
-    :param planner: diffusion planner with get_action
-    :param loader: DataLoader that uses collate
-    :param device: device of the planner
-    :return: dict of 1-D CPU tensors, one entry per sample in loader order: "ade" (m),
+    :return: 1-D CPU tensors with one entry per sample, in loader order: "ade" (m),
              "fde" (m), "heading" (rad) and "in_range" (True if the whole true future
              lies inside the planner's output range)
     """
@@ -71,12 +62,9 @@ def evaluate(vlm, planner, loader: DataLoader, device: str) -> dict[str, torch.T
 
 def summarize(values: torch.Tensor) -> dict[str, float]:
     """
-    Summarise one metric over many samples.
+    Mean, median and 95th percentile of one metric.
 
-    For an even number of samples the median is the lower of the two middle values.
-
-    :param values: 1-D tensor with one value per sample
-    :return: dict with "mean", "median" and "p95" as floats
+    With an even number of samples the median is the lower of the two middle values.
     """
     return {
         "mean": values.mean().item(),

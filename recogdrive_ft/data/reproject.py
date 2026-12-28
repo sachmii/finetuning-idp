@@ -24,11 +24,8 @@ class SamplingMap(NamedTuple):
 
 def rotation(yaw: float, pitch: float, roll: float) -> np.ndarray:
     """
-    Return the matrix that turns camera coordinates into vehicle coordinates.
-
-    Both use x forward, y left, z up. The order is yaw, then pitch, then roll.
-
-    :return: 3x3 rotation matrix
+    Rotation from camera to vehicle coordinates (x forward, y left, z up), applied in
+    the order yaw, pitch, roll.
     """
     y, p, r = np.radians([yaw, pitch, roll])
     about_z = np.array([[np.cos(y), -np.sin(y), 0], [np.sin(y), np.cos(y), 0], [0, 0, 1]])

@@ -21,15 +21,14 @@ PLANAR_DIM = 2              # (x, y), for velocity and for acceleration
 STATUS_DIM = ONE_HOT_DIM + 2 * PLANAR_DIM
 
 
-# --- Step 1: command ---------------------------------------------------------
+# --- Command ---
 
 def derive_command(future: list[Pose], lateral_threshold: float) -> int:
     """
-    Derive the navigation command from the sideways offset of the last future pose.
+    Navigation command from how far to the side the last future pose lies.
 
     :param future: future poses in the anchor frame, nearest first
     :param lateral_threshold: minimum |y| in metres to count as a turn
-    :return: COMMAND_LEFT, COMMAND_STRAIGHT or COMMAND_RIGHT
     """
     last_y = future[-1][1]
     if last_y > lateral_threshold:
@@ -41,11 +40,9 @@ def derive_command(future: list[Pose], lateral_threshold: float) -> int:
 
 def command_one_hot(command: int) -> list[float]:
     """
-    Encode a command as the one-hot part of the status vector.
+    One-hot encoding of a command, ONE_HOT_DIM floats.
 
-    :param command: COMMAND_LEFT, COMMAND_STRAIGHT or COMMAND_RIGHT
-    :return: ONE_HOT_DIM floats with a single 1.0 at index command
-    :raises ValueError: if command is none of the three
+    :raises ValueError: if command is not left, straight or right
     """
     if command not in (COMMAND_LEFT, COMMAND_RIGHT, COMMAND_STRAIGHT):
         raise ValueError(f"Command {command} not valid")
@@ -55,7 +52,7 @@ def command_one_hot(command: int) -> list[float]:
     return one_hot
 
 
-# --- Step 2: motion of the vehicle at step t ---------------------------------
+# --- Motion of the vehicle at step t ---
 
 def ego_velocity(ego: EgoColumns, t: int) -> tuple[float, float]:
     """
@@ -87,16 +84,11 @@ def ego_acceleration(ego: EgoColumns, t: int) -> tuple[float, float]:
     return (ego["accel"][t], ego["speed"][t] * ego["yaw_rate"][t])
 
 
-# --- Step 3: assemble --------------------------------------------------------
+# --- Status vector ---
 
 def build_status_feature(ego: EgoColumns, t: int, command: int) -> list[float]:
     """
-    Build the status vector of anchor step t: command, velocity, acceleration.
-
-    :param ego: columns as returned by load_ego
-    :param t: anchor step, must be valid
-    :param command: navigation command
-    :return: STATUS_DIM floats
+    Status vector of step t: command, velocity, acceleration.
     """
     one_hot = command_one_hot(command)
     ego_vel = ego_velocity(ego, t)

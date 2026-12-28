@@ -1,38 +1,62 @@
 # finetuning-idp
 
-Fine-tuning [ReCogDrive](https://github.com/xiaomi-research/recogdrive) (InternVL-2B VLM + diffusion planner) on CARLA 0.9.16 renders (EDGAR rig, 4 cameras, 960x600, 10 Hz).
+Fine-tuning driving VLAs on CARLA 0.9.16 renders (EDGAR rig). Two models so far:
 
-**Status: work in progress.** Nothing has been trained yet; the data pipeline and model plumbing are being built and verified.
+- [ReCogDrive](https://github.com/xiaomi-research/recogdrive) (InternVL-2B VLM + diffusion planner): the planner has been fine-tuned and evaluated open-loop.
+- [AUGUstus](https://github.com/haha-yuki-haha/AUGUstus) (Qwen-based, three front cameras): the input pipeline is ready, training is not started.
 
-## Plan
+Closed-loop evaluation happens in the separate IDP evaluation framework, not on the training machine.
 
-| Stage | What is trained | State |
-|-------|-----------------|-------|
-| A | Diffusion planner only, VLM frozen (run online, not cached) | in progress |
-| B | + LoRA on the VLM | planned |
-| C | Full fine-tuning | planned |
+## ReCogDrive
 
-Closed-loop evaluation is planned later in the IDP framework (Town10 / Town03), not on the training cluster.
+Only the diffusion planner is trained, the VLM stays frozen and runs online (stage A). Stage B (LoRA on the VLM) and C (full fine-tuning) are not started.
 
-### Done so far
-- Dataset reading, train/val split by route group, target-range statistics
-- Frame decoding and VLM input (tiles, prompt), checked against the upstream implementation
-- Planner construction and strict loading of the released RL checkpoint (code written, check job not yet run)
-- VLM time/memory measurement: about 0.14 s per sample, batching gives no speed-up
+| Run | Training data | Steps |
+|-----|---------------|-------|
+| `train-full-4996` | 30,000 Munich samples, 3 epochs | 5,625 |
+| `train-town05-5634` | the same plus 5,800 samples of Town05 curves, 3 epochs | 6,714 |
 
-### Open
-- Collate function and training loop for stage A
-- Loss masking for out-of-range waypoints (needs a custom planner forward)
-- Comparing our VLM features against upstream reference output
-- Risk: the checkpoint is RL-trained, pure imitation may degrade it
+Open-loop errors on 1,237 validation samples (every 50th), mean ADE / FDE in metres:
+
+| Planner | all samples | targets inside the planner's output range |
+|---------|-------------|-------------------------------------------|
+| released RL checkpoint | 3.84 / 8.29 | 1.93 / 4.62 |
+| `train-full-4996` | 2.19 / 6.24 | 1.18 / 2.98 |
+| `train-town05-5634` | 2.15 / 6.23 | 1.19 / 3.00 |
+
+**These numbers overstate the gain over the released checkpoint.** They were measured with `eager` attention in the VLM, while upstream runs it with FlashAttention 2. The two give clearly different VLM features, and on a small set of 39 anchors the released planner does much better with FlashAttention. Training and evaluation therefore have to use the same attention implementation as the deployment. A retraining with FlashAttention (`FLASH=1`) is queued and has not run yet.
+
+First closed-loop runs in the framework have not shown a clear overall gain.
+
+## AUGUstus
+
+The model code and checkpoints are used unchanged. This repository builds their inputs from our clips:
+
+| Module (`recogdrive_ft/data/`) | Does |
+|--------------------------------|------|
+| `multiview.py` | front left, front and front right at four times, 0.5 s apart |
+| `reproject.py` | renders the recorded cameras as the AUGUstus cameras |
+| `augustus_input.py` | AUGUstus camera definitions, crop and stitching to 2048x512 |
+| `augustus_prompt.py` | driving command, ego state and pose history as text |
+| `augustus_processor.py` | runs the model's processor on images and prompt |
+| `augustus_target.py` | the eight future poses as training target |
+
+Missing: a dataset class, the training loop and a first test that loads the model on a GPU.
+
+Known limits of this pipeline:
+
+- Our cameras differ from the NAVSIM-like ones AUGUstus runs with. The front view can be reproduced completely, about 30 % of each side view stays black (top). Camera positions are ignored in the conversion.
+- The driving command comes from the driven path, because the clips have no route centerline.
+- About a quarter of the samples drive further than 50 m in 4 s, which is beyond the value range of the checkpoint.
+- There are no reasoning texts, so the chain-of-thought part of the model cannot be trained.
 
 ## Layout
 
 ```
 recogdrive_ft/    library code
-  data/           CARLA data, features, frame decoding, datasets, collate
+  data/           CARLA data, features, frame decoding, datasets, AUGUstus inputs
   model/          frozen VLM, VLM input, diffusion planner
-  training/       loss functions, training step
+  training/       losses, training and validation loop, scheduler, checkpoints
   evaluation/     metrics, open-loop evaluation
 scripts/          command-line tools, run from the project root
 slurm/            sbatch files, submit from the project root
@@ -40,28 +64,41 @@ tests/            pytest tests, same subfolders as recogdrive_ft/
 logs/             Slurm output (not tracked)
 ```
 
-Test and CLI code stay separate from library code.
-
 ## Usage
 
-Everything heavy runs through Slurm; only light checks run directly.
+Everything that needs the GPU or takes long runs through Slurm, only light checks run directly.
 
 ```bash
-python3 -m pytest                          # unit tests
-python3 -m scripts.<name> --help           # a command-line tool
-sbatch slurm/<file>.sbatch                 # a cluster job, output goes to logs/
+python3 -m pytest                           # tests
+python3 -m scripts.<name> --help            # a command-line tool
+sbatch slurm/train_town05.sbatch            # ReCogDrive training
+sbatch slurm/eval_finetuned.sbatch <best.pt>   # open-loop evaluation
+python3 -m scripts.export_checkpoint --trained-checkpoint <best.pt> --output <best.ckpt>
 ```
+
+`export_checkpoint` writes the format of the released planner, which the evaluation framework loads. A training run can be continued with `--resume <run>/last.pt`.
+
+## Environments
+
+Both use Python 3.10 and the system's PyTorch 2.7.0.
+
+| Venv | For | Notes |
+|------|-----|-------|
+| `~/envs/recogdrive-ft` | ReCogDrive | transformers 4.45.2, diffusers 0.35.2; keep `huggingface-hub<1.0` and `diffusers<0.36` |
+| `~/envs/augustus` | AUGUstus | `python -m venv --system-site-packages`, then `pip install -r requirements-augustus.txt` |
+
+FlashAttention 2.8.3 is installed separately in `~/envs/flash-attn-addon` and only used with `FLASH=1`.
+
+Checkpoints are loaded with `weights_only=True` and an allowlist, never with plain `weights_only=False`.
 
 ## Data and storage
 
-Code lives in `~/projects/`. Videos, labels, model weights and run results are kept outside the repo (`/bulk/users/$USER/`, `/data/$USER/runs/`) and are not tracked.
+Code lives in `~/projects/`. Videos, labels, model weights and run results are kept outside the repository (`/bulk/users/$USER/`, `/data/$USER/runs/`) and are not tracked.
 
 Data facts that matter:
-- `ego.csv` pose is the rear axle, map frame (x east, y north), yaw CCW from +x, unsmoothed; the vehicle centre is 1.5203 m ahead.
-- No traffic lights, no navigation commands, no recovery data.
-- Train/val split key is `group_id` without the `_v1` suffix, because `Fahrt_NN` and `Fahrt_NN_v1` are the same route.
-- The planner normalises targets itself, so the dataset must not normalise them.
 
-## Environment
-
-Python 3.10, PyTorch, transformers 4.45.2, diffusers 0.35.2. Pinned: `huggingface-hub<1.0`, `diffusers<0.36`. Checkpoints are loaded with `weights_only=True` and an allowlist, never with plain `weights_only=False`.
+- Videos are 960x600 at 10 Hz. The Town05 curve data has the front camera only.
+- The `ego.csv` pose is the rear axle in the map frame (x east, y north), yaw counter-clockwise from +x, unsmoothed; the vehicle centre is 1.5203 m ahead.
+- The labels contain no traffic-light state and no navigation command, and there is no recovery data.
+- The train/validation split key is `group_id` without the `_v1` suffix, because `Fahrt_NN` and `Fahrt_NN_v1` are the same route.
+- The ReCogDrive planner normalises its targets itself, so the dataset must not do it.

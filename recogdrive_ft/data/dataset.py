@@ -101,14 +101,7 @@ def split_by_group(rows: list[dict], val_fraction: float, seed: int) -> tuple[li
 
 def list_anchors(n_steps: int, stride: int) -> list[int]:
     """
-    List all steps t of a clip that can serve as a sample anchor.
-
-    The history and the future of an anchor must lie completely inside the clip.
-    Starting at the first such step, every stride-th one is taken.
-
-    :param n_steps: number of rows of the clip's ego.csv
-    :param stride: spacing between anchors in steps
-    :return: ascending list of anchors, empty if the clip is too short
+    Anchor steps of a clip: every stride-th step with a complete history and future.
     """
     first_anchor = (HISTORY_COUNT - 1) * POSE_SPACING_STEPS
     last_anchor = (n_steps - 1) - PREDICTION_COUNT * POSE_SPACING_STEPS
@@ -125,11 +118,7 @@ def count_samples(rows: list[dict]) -> int:
 
 def ego_path(label_root: Path, row: dict) -> Path:
     """
-    Return the path <label_root>/<clip_dir>/<stem>_ego.csv of one clip.
-
-    :param label_root: folder carla_szenarien_labels
-    :param row: one index row
-    :return: path of the ego.csv
+    Path of the ego.csv of one clip.
     """
     return label_root / row["clip_dir"] / f"{row['stem']}_ego.csv"
 
@@ -186,14 +175,12 @@ def pose_at(ego: EgoColumns, i: int) -> Pose:
 
 def build_poses(ego: EgoColumns, t: int) -> tuple[list[Pose], list[Pose]]:
     """
-    Cut the history and future of one sample out of a clip, relative to the pose at t.
+    History and future poses of step t, relative to the pose at t.
 
-    Both are spaced POSE_SPACING_STEPS apart. The history ends with step t itself,
-    the future starts one spacing after t. You can assume that t is a valid anchor.
+    Both are spaced POSE_SPACING_STEPS apart. The history ends at t, the future starts
+    one spacing later. t has to be a valid anchor.
 
-    :param ego: columns as returned by load_ego
-    :param t: anchor step
-    :return: (history, future) as lists of (x, y, yaw), both in chronological order
+    :return: (history, future), lists of (x, y, yaw) in time order
     """
     ref = pose_at(ego, t)
 

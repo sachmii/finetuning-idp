@@ -13,11 +13,7 @@ from recogdrive_ft.data.dataset import EgoColumns, build_poses
 
 def build_actions(ego: EgoColumns, t: int) -> np.ndarray:
     """
-    Return the future poses of anchor step t as an array.
-
-    :param ego: columns as returned by load_ego
-    :param t: anchor step, must be valid
-    :return: float32 array (8, 3) with x, y and heading per future step
+    Eight future poses of step t as a float32 array (8, 3): x, y, heading.
     """
     _, future = build_poses(ego, t)
     return np.array(future, dtype=np.float32)
@@ -25,11 +21,8 @@ def build_actions(ego: EgoColumns, t: int) -> np.ndarray:
 
 def normalize_actions(actions: np.ndarray, q01: list[float], q99: list[float]) -> np.ndarray:
     """
-    Scale each column so that q01 becomes -1 and q99 becomes +1, as the model does.
+    Map q01 to -1 and q99 to +1 in each column, like the model does internally.
 
-    :param actions: array (8, 3)
-    :param q01: lower bound of x, y and heading (action_norm_stats.json)
-    :param q99: upper bound of x, y and heading
-    :return: array (8, 3); values outside [-1, 1] lie outside the bounds
+    Results outside [-1, 1] are outside the value range of the checkpoint.
     """
     return (actions - q01) / (np.array(q99) - np.array(q01) + 1e-6) * 2 - 1

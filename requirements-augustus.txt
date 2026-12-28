@@ -1,0 +1,19 @@
+# Environment for AUGUstus (~/envs/augustus, python -m venv --system-site-packages).
+# torch 2.7.0 / torchvision 0.22.0 (CUDA 12.8) come from the system.
+# Versions as in the inference environment on the Alienware (2026-12-26).
+torch==2.7.0
+torchvision==0.22.0
+transformers==5.9.0
+tokenizers==0.22.2
+huggingface_hub==1.33.0
+accelerate==1.13.0
+safetensors==0.5.2
+numpy==1.26.4
+pillow==10.2.0
+av==17.0.1
+datasets==3.6.0
+PyYAML==6.0.3
+tqdm==4.68.3
+Jinja2==3.1.6
+matplotlib==3.10.9
+pytest==9.1.1
