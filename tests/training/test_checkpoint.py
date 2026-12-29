@@ -4,8 +4,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from recogdrive_ft.training.checkpoint import load_checkpoint
-from recogdrive_ft.training.train import save_checkpoint
+from recogdrive_ft.training.checkpoint import load_checkpoint, save_checkpoint
 
 
 def make(lr: float) -> tuple[torch.nn.Module, torch.optim.Optimizer]:

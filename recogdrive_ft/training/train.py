@@ -1,5 +1,4 @@
 """Supervised fine-tuning of the diffusion planner with a frozen VLM."""
-import os
 from itertools import islice
 from pathlib import Path
 from typing import Any
@@ -9,6 +8,7 @@ from torch.nn.utils import clip_grad_norm_
 from torch.utils.data import DataLoader
 
 from recogdrive_ft.evaluation.evaluate import build_planner_inputs
+from recogdrive_ft.training.checkpoint import save_checkpoint
 from recogdrive_ft.training.planner_loss import planner_training_loss
 from recogdrive_ft.training.validation import validation_loss
 
@@ -50,22 +50,6 @@ def train_step(
     optimizer.step()
 
     return loss.item()
-
-
-def save_checkpoint(path: Path, planner: torch.nn.Module, optimizer: torch.optim.Optimizer, step: int) -> None:
-    """
-    Save everything that is needed to continue the training later.
-
-    :param path: target file, e.g. <output_dir>/last.pt
-    :param planner: planner to save
-    :param optimizer: optimizer to save
-    :param step: number of training steps done so far
-    """
-    result = {"planner": planner.state_dict(), "optimizer": optimizer.state_dict(), "step": step}
-    helper = path.with_suffix(".tmp")
-
-    torch.save(result, helper)
-    os.replace(helper, path)
 
 
 def train(

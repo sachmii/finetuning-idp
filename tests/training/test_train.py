@@ -9,7 +9,8 @@ from recogdrive_ft.evaluation.evaluate import build_planner_inputs
 from recogdrive_ft.model.planner import UPSTREAM_DIR, build_planner, make_config
 from recogdrive_ft.training.planner_loss import planner_training_loss
 from recogdrive_ft.training import train as train_module
-from recogdrive_ft.training.train import save_checkpoint, train, train_step
+from recogdrive_ft.training.checkpoint import save_checkpoint
+from recogdrive_ft.training.train import train, train_step
 
 pytestmark = pytest.mark.skipif(not UPSTREAM_DIR.is_dir(), reason="upstream repository not found")
 

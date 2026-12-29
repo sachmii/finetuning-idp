@@ -7,7 +7,7 @@ import torch
 
 from recogdrive_ft.model.planner import (UPSTREAM_DIR, build_planner, load_planner_weights, make_config,
                                          read_checkpoint)
-from recogdrive_ft.training.train import save_checkpoint
+from recogdrive_ft.training.checkpoint import save_checkpoint
 from scripts.export_checkpoint import export_checkpoint
 
 pytestmark = pytest.mark.skipif(not UPSTREAM_DIR.is_dir(), reason="upstream repository not found")
