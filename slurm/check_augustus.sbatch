@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --job-name=check-augustus
 #SBATCH --partition=debug          # at most 1 hour, high priority
-#SBATCH --gres=shard:rtxpro6000:40 # about 40 GB; full backward of the 2B model, not measured yet
+#SBATCH --gres=shard:rtxpro6000:64 # about 64 GB; measured peak 58.6 GiB (job 7103, batch size 2)
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=24G                  # first guess: 6.3 GB checkpoint on the CPU plus model build
+#SBATCH --mem=28G                  # measured 21.4 GiB (job 7103) plus buffer
 #SBATCH --time=00:20:00
 #SBATCH --output=logs/%x-%j.out    # logs/ must exist
 

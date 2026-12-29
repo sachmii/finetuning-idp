@@ -89,7 +89,8 @@ def main() -> None:
         torch.cuda.synchronize()
         with_grad = sum(p.numel() for p in model.parameters() if p.grad is not None)
         print(f"{name}: trainable {trainable / 1e6:.1f} M, with gradient {with_grad / 1e6:.1f} M, "
-              f"loss {output.loss.item():.4f}, {time.perf_counter() - start:.1f} s, "
+              f"loss {output.loss.item():.4f} (diffusion {output.diffusion_loss.item():.4f}, "
+              f"text {output.lm_loss.item():.4f}), {time.perf_counter() - start:.1f} s, "
               f"peak {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB")
 
 
