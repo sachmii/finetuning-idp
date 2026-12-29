@@ -51,6 +51,7 @@ def train(
     save_every: int,
     val_seed: int,
     start_step: int = 0,
+    val_every: int | None = None,
 ) -> int:
     """
     Train for several epochs and save checkpoints on the way.
@@ -69,8 +70,9 @@ def train(
     :param output_dir: folder for the checkpoints, created if missing
     :param epochs: number of passes over the loader
     :param save_every: steps between two saves of "last.pt"
-    :param val_seed: seed of the validation loss, the same for every epoch
+    :param val_seed: seed of the validation loss, the same for every validation
     :param start_step: training steps already done by an earlier run
+    :param val_every: steps between two validations within an epoch; None validates at the end of an epoch only
     :return: total number of training steps, including start_step
     """
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -85,8 +87,8 @@ def train(
     save_checkpoint(best_path, model, optimizer, step_counter)
     print(f"Epoch: {finished_epochs}, step count: {step_counter}, validation loss: {best_loss:.4f}")
 
+    train_losses = []
     for epoch in range(finished_epochs + 1, epochs + 1):
-        train_losses = []
         batches = loader
         if done_in_epoch:
             batches = islice(loader, len(loader) - done_in_epoch)
@@ -101,15 +103,18 @@ def train(
             if step_counter % save_every == 0:
                 save_checkpoint(checkpoint_path, model, optimizer, step_counter)
 
-        val_loss = validation_loss(model, val_loader, device, val_seed)
+            end_of_epoch = step_counter % len(loader) == 0
+            if end_of_epoch or (val_every and step_counter % val_every == 0):
+                val_loss = validation_loss(model, val_loader, device, val_seed)
 
-        if val_loss < best_loss:
-            save_checkpoint(best_path, model, optimizer, step_counter)
-            best_loss = val_loss
+                if val_loss < best_loss:
+                    save_checkpoint(best_path, model, optimizer, step_counter)
+                    best_loss = val_loss
 
-        mean_loss = sum(train_losses) / len(train_losses)
-        print(f"Epoch: {epoch}, step count: {step_counter}, mean train loss: {mean_loss:.4f}, "
-              f"validation loss: {val_loss:.4f}")
+                mean_loss = sum(train_losses) / len(train_losses)
+                train_losses = []
+                print(f"Epoch: {epoch}, step count: {step_counter}, mean train loss: {mean_loss:.4f}, "
+                      f"validation loss: {val_loss:.4f}", flush=True)
 
     save_checkpoint(checkpoint_path, model, optimizer, step_counter)
     return step_counter

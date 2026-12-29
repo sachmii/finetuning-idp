@@ -72,3 +72,11 @@ def test_resumed_run_does_the_remaining_steps(run):
     assert len(result.model.modes) == 2
     assert result.unused == []
     assert result.saves == [("best.pt", 4), ("last.pt", 6), ("last.pt", 6)]
+
+
+def test_validates_within_an_epoch(run):
+    result = run([5.0, 4.0, 4.5, 3.0, 3.5], val_every=2)        # steps 0, 2, 3, 4 and 6
+    assert result.unused == []
+    assert result.model.modes == [True] * 6
+    assert result.saves == [("best.pt", 0), ("last.pt", 2), ("best.pt", 2),
+                            ("last.pt", 4), ("best.pt", 4), ("last.pt", 6), ("last.pt", 6)]

@@ -32,7 +32,7 @@ from recogdrive_ft.data.dataset import (SPLIT_SEED, VAL_FRACTION, drop_broken, r
 
 DEVICE = "cuda"
 RIG = "munich2drive_stage3"     # all clips of the training data were recorded with it
-GPU_MEMORY_FRACTION = 0.55      # cap (about 52 GiB of 96): the card is shared with other jobs
+GPU_MEMORY_FRACTION = 0.45     # 44 of 96 shards, job 7428 measured a peak of 37.0 GiB
 # optimizer and schedule of upstream's SFT config
 WEIGHT_DECAY = 0.1
 WARMUP_STEPS = 100
@@ -72,6 +72,8 @@ def parse_args() -> argparse.Namespace:
                         help="weight of the text loss, 0 turns it off; default: the checkpoint's config")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--val-step", type=int, default=50, help="validate on every n-th validation sample")
+    parser.add_argument("--val-every", type=int, default=None,
+                        help="also validate every n training steps, not only after an epoch")
     parser.add_argument("--resume", type=Path, default=None, help="last.pt of the run to continue")
     return parser.parse_args()
 
@@ -139,7 +141,8 @@ def main() -> None:
 
     start = time.perf_counter()
     steps = train(model, loader, val_loader, optimizer, scheduler, DEVICE, args.output_dir,
-                  args.epochs, args.save_every, val_seed=args.seed, start_step=start_step)
+                  args.epochs, args.save_every, val_seed=args.seed, start_step=start_step,
+                  val_every=args.val_every)
     elapsed = time.perf_counter() - start - val_loader.seconds
     run_steps = steps - start_step
     run_samples = run_steps * args.batch_size

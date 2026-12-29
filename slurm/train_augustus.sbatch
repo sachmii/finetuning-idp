@@ -18,6 +18,6 @@ python3 -u -m scripts.train_augustus \
     --video-root /bulk/users/$USER/carla_szenarien \
     --label-root /bulk/users/$USER/carla_szenarien_labels \
     --output-dir /data/$USER/runs/recogdrive-ft/train-augustus-$SLURM_JOB_ID \
-    --limit 200 --val-step 200
+    --limit 200 --val-step 200 --lm-weight 0
 
 echo "Done $(date)"
