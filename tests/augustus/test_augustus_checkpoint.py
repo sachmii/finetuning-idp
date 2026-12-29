@@ -1,8 +1,8 @@
-"""Tests of recogdrive_ft.training.augustus_checkpoint with a tiny stand-in model."""
+"""Tests of recogdrive_ft.augustus.checkpoint with a tiny stand-in model."""
 import pytest
 import torch
 
-from recogdrive_ft.training.augustus_checkpoint import load_checkpoint, save_checkpoint
+from recogdrive_ft.augustus.checkpoint import load_checkpoint, save_checkpoint
 
 
 def make_model(seed: int):

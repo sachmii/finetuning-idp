@@ -1,4 +1,4 @@
-"""Tests for recogdrive_ft.data.augustus_dataset. Synthetic data, no videos, no model."""
+"""Tests for recogdrive_ft.augustus.dataset. Synthetic data, no videos, no model."""
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from recogdrive_ft.data import augustus_dataset as module
+from recogdrive_ft.augustus import samples as module
 
 ROW = {"clip_dir": "set/clip", "stem": "clip", "n_steps": "80"}
 
@@ -28,12 +28,12 @@ def make_dataset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **kwargs) -> m
     lines += [f"{i},{i / 10},{100 + i},{i},0,0,10,0,0" for i in range(80)]
     (folder / "clip_ego.csv").write_text("\n".join(lines) + "\n")
 
-    monkeypatch.setattr(module.augustus_input, "recording_maps", lambda rig: "maps")
+    monkeypatch.setattr(module.cameras, "recording_maps", lambda rig: "maps")
     monkeypatch.setattr(module.multiview, "read_views", lambda root, row, frames, cameras, width, height: frames)
-    monkeypatch.setattr(module.augustus_input, "to_augustus_cameras", lambda views, maps: (views, maps))
-    monkeypatch.setattr(module.augustus_input, "stitch_views", lambda views: views)
+    monkeypatch.setattr(module.cameras, "to_augustus_cameras", lambda views, maps: (views, maps))
+    monkeypatch.setattr(module.cameras, "stitch_views", lambda views: views)
     monkeypatch.setattr(
-        module.augustus_processor, "build_inputs",
+        module.processing, "build_inputs",
         lambda processor, images, prompt: processor.seen.update(images=images, prompt=prompt) or processor_output(),
     )
     processor = SimpleNamespace(tokenizer=SimpleNamespace(pad_token_id=0), seen={})

@@ -9,9 +9,7 @@ from typing import Any
 
 import torch
 
-from recogdrive_ft.data import (
-    augustus_input, augustus_processor, augustus_prompt, augustus_target, multiview,
-)
+from recogdrive_ft.augustus import cameras, processing, prompting, targets, multiview
 from recogdrive_ft.data.dataset import ANCHOR_STRIDE, build_poses, ego_path, load_ego
 from recogdrive_ft.data.driving_dataset import build_sample_index
 
@@ -24,8 +22,8 @@ def to_sample(inputs: dict, actions: Any, pad_id: int) -> dict:
     """
     One training sample from the processor output and the target.
 
-    :param inputs: tensors with batch dimension, from augustus_processor.build_inputs
-    :param actions: float32 array (8, 3) from augustus_target.build_actions
+    :param inputs: tensors with batch dimension, from processing.build_inputs
+    :param actions: float32 array (8, 3) from targets.build_actions
     :param pad_id: padding token of the tokenizer
     :return: the inputs without batch dimension, plus "labels" and "actions" tensors
     """
@@ -56,7 +54,7 @@ class AugustusDataset:
         self.label_root = label_root
         self.processor = processor
         self.template = template
-        self.maps = augustus_input.recording_maps(rig_views)
+        self.maps = cameras.recording_maps(rig_views)
         self.indices = build_sample_index(rows, stride)
         if max_forward_m is not None:
             self.indices = self._within(max_forward_m)
@@ -83,9 +81,9 @@ class AugustusDataset:
         frames = multiview.history_frames(ego, t)
         views = multiview.read_views(
             self.video_root, row, frames, multiview.SURROUND_FRONT, FRAME_WIDTH, FRAME_HEIGHT)
-        images = augustus_input.stitch_views(augustus_input.to_augustus_cameras(views, self.maps))
+        images = cameras.stitch_views(cameras.to_augustus_cameras(views, self.maps))
 
-        prompt = augustus_prompt.build_prompt(self.template, ego, t)
-        inputs = augustus_processor.build_inputs(self.processor, images, prompt)
-        return to_sample(inputs, augustus_target.build_actions(ego, t),
+        prompt = prompting.build_prompt(self.template, ego, t)
+        inputs = processing.build_inputs(self.processor, images, prompt)
+        return to_sample(inputs, targets.build_actions(ego, t),
                          self.processor.tokenizer.pad_token_id)

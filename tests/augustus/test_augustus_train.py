@@ -1,10 +1,10 @@
-"""Tests of recogdrive_ft.training.augustus_train with a tiny stand-in model."""
+"""Tests of recogdrive_ft.augustus.train with a tiny stand-in model."""
 from types import SimpleNamespace
 
 import pytest
 import torch
 
-from recogdrive_ft.training import augustus_train
+from recogdrive_ft.augustus import train
 
 
 class Model(torch.nn.Module):
@@ -32,8 +32,8 @@ def make_batch() -> dict:
 def test_returns_loss_before_update_and_reduces_it():
     model, batch = Model(), make_batch()
     optimizer = torch.optim.SGD(model.head.parameters(), lr=0.1)
-    first = augustus_train.train_step(model, batch, optimizer, "cpu")
-    second = augustus_train.train_step(model, batch, optimizer, "cpu")
+    first = train.train_step(model, batch, optimizer, "cpu")
+    second = train.train_step(model, batch, optimizer, "cpu")
     assert isinstance(first, float)
     assert second < first
     assert model.dtypes[0] == torch.bfloat16      # forward pass under autocast
@@ -42,7 +42,7 @@ def test_returns_loss_before_update_and_reduces_it():
 def test_frozen_weights_stay():
     model, batch = Model(), make_batch()
     before = model.frozen.weight.clone()
-    augustus_train.train_step(model, batch, torch.optim.SGD(model.head.parameters(), lr=0.1), "cpu")
+    train.train_step(model, batch, torch.optim.SGD(model.head.parameters(), lr=0.1), "cpu")
     assert torch.equal(model.frozen.weight, before)
 
 
@@ -51,7 +51,7 @@ def test_gradient_is_clipped_and_not_accumulated():
     optimizer = torch.optim.SGD(model.head.parameters(), lr=0.1)
     for _ in range(2):
         before = torch.cat([p.detach().flatten().clone() for p in model.head.parameters()])
-        augustus_train.train_step(model, batch, optimizer, "cpu")
+        train.train_step(model, batch, optimizer, "cpu")
         after = torch.cat([p.detach().flatten() for p in model.head.parameters()])
         # SGD step = lr * gradient, so its length is at most lr * MAX_GRAD_NORM
-        assert (after - before).norm().item() == pytest.approx(0.1 * augustus_train.MAX_GRAD_NORM, rel=1e-3)
+        assert (after - before).norm().item() == pytest.approx(0.1 * train.MAX_GRAD_NORM, rel=1e-3)

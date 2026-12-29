@@ -1,10 +1,10 @@
-"""Tests of the training loop in recogdrive_ft.training.augustus_train."""
+"""Tests of the training loop in recogdrive_ft.augustus.train."""
 from types import SimpleNamespace
 
 import pytest
 import torch
 
-from recogdrive_ft.training import augustus_train
+from recogdrive_ft.augustus import train
 
 
 class Model(torch.nn.Module):
@@ -24,13 +24,13 @@ class Model(torch.nn.Module):
 def run(tmp_path, monkeypatch):
     """Call train with 3 batches per epoch and given validation losses, record the saves."""
     saves = []
-    real_save = augustus_train.save_checkpoint
+    real_save = train.save_checkpoint
 
     def recording_save(path, model, optimizer, step):
         saves.append((path.name, step))
         real_save(path, model, optimizer, step)
 
-    monkeypatch.setattr(augustus_train, "save_checkpoint", recording_save)
+    monkeypatch.setattr(train, "save_checkpoint", recording_save)
 
     def call(val_losses, **kwargs):
         remaining = list(val_losses)
@@ -40,12 +40,12 @@ def run(tmp_path, monkeypatch):
             assert loader is val_loader, "validation must use val_loader"
             return remaining.pop(0)
 
-        monkeypatch.setattr(augustus_train, "validation_loss", fake_validation)
+        monkeypatch.setattr(train, "validation_loss", fake_validation)
         model = Model().eval()
         optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
         scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: 1.0)
         loader = [{"x": torch.ones(2, 3)} for _ in range(3)]
-        steps = augustus_train.train(
+        steps = train.train(
             model, loader, val_loader, optimizer, scheduler, "cpu", tmp_path / "out",
             epochs=2, save_every=2, val_seed=0, **kwargs)
         return SimpleNamespace(steps=steps, model=model, scheduler=scheduler, saves=saves,

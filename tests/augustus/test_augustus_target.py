@@ -1,7 +1,7 @@
-"""Tests for recogdrive_ft.data.augustus_target."""
+"""Tests for recogdrive_ft.augustus.target."""
 import numpy as np
 
-from recogdrive_ft.data import augustus_target
+from recogdrive_ft.augustus import targets
 
 
 def straight_drive(n: int) -> dict:
@@ -10,7 +10,7 @@ def straight_drive(n: int) -> dict:
 
 
 def test_actions_are_the_eight_future_poses() -> None:
-    actions = augustus_target.build_actions(straight_drive(80), 20)
+    actions = targets.build_actions(straight_drive(80), 20)
 
     assert actions.shape == (8, 3)
     assert actions.dtype == np.float32
@@ -21,6 +21,6 @@ def test_actions_are_the_eight_future_poses() -> None:
 def test_bounds_become_minus_one_and_one() -> None:
     actions = np.array([[0.0, -2.0, -1.0], [10.0, 2.0, 1.0], [5.0, 0.0, 0.0]])
 
-    scaled = augustus_target.normalize_actions(actions, [0.0, -2.0, -1.0], [10.0, 2.0, 1.0])
+    scaled = targets.normalize_actions(actions, [0.0, -2.0, -1.0], [10.0, 2.0, 1.0])
 
     assert np.allclose(scaled, [[-1, -1, -1], [1, 1, 1], [0, 0, 0]], atol=1e-5)

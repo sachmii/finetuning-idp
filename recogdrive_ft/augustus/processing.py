@@ -50,8 +50,8 @@ def build_inputs(processor: Any, images: np.ndarray, prompt: str) -> dict:
     """
     Processor output for one sample, batch dimension included.
 
-    :param images: uint8 array (4, 512, 2048, 3) from augustus_input.stitch_views
-    :param prompt: from augustus_prompt.build_prompt
+    :param images: uint8 array (4, 512, 2048, 3) from cameras.stitch_views
+    :param prompt: from prompting.build_prompt
     """
     frames = [Image.fromarray(image) for image in images]
     inputs = processor(

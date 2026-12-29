@@ -6,8 +6,8 @@ import torch
 from torch.nn.utils import clip_grad_norm_
 from torch.utils.data import DataLoader
 
-from recogdrive_ft.training.augustus_checkpoint import save_checkpoint
-from recogdrive_ft.training.augustus_validation import validation_loss
+from recogdrive_ft.augustus.checkpoint import save_checkpoint
+from recogdrive_ft.augustus.validation import validation_loss
 
 MAX_GRAD_NORM = 1.0             # upstream config: max_grad_norm
 

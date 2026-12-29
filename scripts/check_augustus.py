@@ -4,40 +4,12 @@ loss, time and peak GPU memory. No optimizer step is made and nothing is saved.
 """
 import argparse
 import json
-import os
-import sys
 import time
 from pathlib import Path
 
-from recogdrive_ft.data import augustus_dataset, dataset
-
-
-def load_model(root: Path):
-    """The checkpoint in the layout of the copied AUGUstus folder, loaded by upstream's loader."""
-    code = root / "source/AUGUstus_SFT"
-    checkpoint = root / "checkpoints/SFT"
-    os.environ.update(
-        HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
-        QWEN35_2B_PATH=str(root / "backbone"), CHECKPOINT=str(checkpoint),
-        AUGUSTUS_CODE_ROOT=str(code), AUGUSTUS_DATA_ROOT="/nonexistent",
-        NAVSIM_EXP_ROOT="/nonexistent")
-    sys.path.insert(0, str(code))
-    from model.model_qwen3p5 import TransfusionQwen3p5
-    from model.utils import load_config
-    from test_qwen3p5 import load_model as upstream_load
-
-    # upstream only logs keys that do not match, here they stop the job
-    original = TransfusionQwen3p5.load_state_dict
-
-    def strict(model, state, *args, **kwargs):
-        result = original(model, state, *args, **kwargs)
-        if result.missing_keys or result.unexpected_keys:
-            raise ValueError(f"checkpoint does not match: missing {result.missing_keys[:5]}, "
-                             f"unexpected {result.unexpected_keys[:5]}")
-        return result
-
-    TransfusionQwen3p5.load_state_dict = strict
-    return upstream_load(load_config(str(checkpoint / "config.yaml")), str(checkpoint), device="cuda")
+from recogdrive_ft.augustus import samples
+from recogdrive_ft.augustus.model import load_model
+from recogdrive_ft.data import dataset
 
 
 def main() -> None:
@@ -54,12 +26,11 @@ def main() -> None:
     from model.dataset import TransfusionCollator     # importable after load_model
 
     processor = model.processor
-    processor.video_processor.do_sample_frames = False
 
     rows = dataset.drop_broken(dataset.select_available(dataset.read_index(args.video_root)))
     rig = json.loads((args.video_root / "rig.json").read_text())["munich2drive_stage3"]["views"]
     template = (args.model / "source/AUGUstus_SFT/prompts/default.txt").read_text()
-    data = augustus_dataset.AugustusDataset(
+    data = samples.AugustusDataset(
         rows[:20], args.video_root, args.label_root, rig, processor, template)
     collate = TransfusionCollator(processor, traj_token=8, action_dim=3)
     step = max(1, len(data) // args.batch_size)

@@ -1,7 +1,7 @@
-"""Tests for recogdrive_ft.data.reproject and the camera conversion for AUGUstus."""
+"""Tests for recogdrive_ft.augustus.reproject and the camera conversion for AUGUstus."""
 import numpy as np
 
-from recogdrive_ft.data import augustus_input, reproject
+from recogdrive_ft.augustus import cameras, reproject
 
 CAMERA = {"yaw": 0.0, "pitch": 0.0, "roll": 0.0, "fx": 20.0, "fy": 20.0, "cx": 16.0, "cy": 12.0,
           "width": 32, "height": 24}
@@ -40,9 +40,9 @@ def test_unseen_pixels_are_black() -> None:
 def test_augustus_views_have_the_shape_stitch_views_expects() -> None:
     recorded = {"yaw": 0.0, "pitch": 0.0, "roll": 0.0, "fx": 528.0, "fy": 528.0, "cx": 480.0, "cy": 300.0,
                 "width": 960, "height": 600}
-    rig = {name: recorded | {"yaw": target["yaw"]} for name, target in augustus_input.CAMERAS.items()}
+    rig = {name: recorded | {"yaw": target["yaw"]} for name, target in cameras.CAMERAS.items()}
     views = np.full((3, 1, 600, 960, 3), 7, np.uint8)
 
-    converted = augustus_input.to_augustus_cameras(views, augustus_input.recording_maps(rig))
+    converted = cameras.to_augustus_cameras(views, cameras.recording_maps(rig))
 
-    assert augustus_input.stitch_views(converted).shape == (1, 512, 2048, 3)
+    assert cameras.stitch_views(converted).shape == (1, 512, 2048, 3)

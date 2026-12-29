@@ -1,10 +1,10 @@
-"""Tests for recogdrive_ft.data.multiview."""
+"""Tests for recogdrive_ft.augustus.multiview."""
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from recogdrive_ft.data import multiview
+from recogdrive_ft.augustus import multiview
 
 ROW = {"clip_dir": "set/clip", "stem": "clip"}
 

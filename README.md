@@ -32,31 +32,35 @@ First closed-loop runs in the framework have not shown a clear overall gain.
 
 The model code and checkpoints are used unchanged. This repository builds their inputs from our clips:
 
-| Module (`recogdrive_ft/data/`) | Does |
-|--------------------------------|------|
+| Module (`recogdrive_ft/augustus/`) | Does |
+|------------------------------------|------|
 | `multiview.py` | front left, front and front right at four times, 0.5 s apart |
 | `reproject.py` | renders the recorded cameras as the AUGUstus cameras |
-| `augustus_input.py` | AUGUstus camera definitions, crop and stitching to 2048x512 |
-| `augustus_prompt.py` | driving command, ego state and pose history as text |
-| `augustus_processor.py` | runs the model's processor on images and prompt |
-| `augustus_target.py` | the eight future poses as training target |
+| `cameras.py` | AUGUstus camera definitions, crop and stitching to 2048x512 |
+| `prompting.py` | driving command, ego state and pose history as text |
+| `processing.py` | runs the model's processor on images and prompt |
+| `targets.py` | the eight future poses as training target |
+| `samples.py` | dataset of training samples |
+| `model.py` | loads the SFT checkpoint with upstream's code |
+| `train.py`, `validation.py`, `checkpoint.py` | training loop, validation loss, saving of the trained weights |
 
-Missing: a dataset class, the training loop and a first test that loads the model on a GPU.
+`scripts/check_augustus.py` runs one forward and backward pass on the GPU, `scripts/train_augustus.py` trains everything except the vision and the language model. The training script has not run on a GPU yet.
 
 Known limits of this pipeline:
 
 - Our cameras differ from the NAVSIM-like ones AUGUstus runs with. The front view can be reproduced completely, about 30 % of each side view stays black (top). Camera positions are ignored in the conversion.
 - The driving command comes from the driven path, because the clips have no route centerline.
-- About a quarter of the samples drive further than 50 m in 4 s, which is beyond the value range of the checkpoint.
+- Samples that drive further than 50 m in 4 s are left out, because this is beyond the value range of the checkpoint. Fast driving is therefore missing in the training.
 - There are no reasoning texts, so the chain-of-thought part of the model cannot be trained.
 
 ## Layout
 
 ```
 recogdrive_ft/    library code
-  data/           CARLA data, features, frame decoding, datasets, AUGUstus inputs
+  data/           CARLA data, features, frame decoding, datasets (ReCogDrive and shared)
+  augustus/       everything specific to AUGUstus
   model/          frozen VLM, VLM input, diffusion planner
-  training/       losses, training and validation loop, scheduler, checkpoints
+  training/       ReCogDrive losses, training and validation loop, scheduler, checkpoints
   evaluation/     metrics, open-loop evaluation
 scripts/          command-line tools, run from the project root
 slurm/            sbatch files, submit from the project root
@@ -72,6 +76,7 @@ Everything that needs the GPU or takes long runs through Slurm, only light check
 python3 -m pytest                           # tests
 python3 -m scripts.<name> --help            # a command-line tool
 sbatch slurm/train_town05.sbatch            # ReCogDrive training
+sbatch slurm/train_augustus.sbatch          # AUGUstus measurement run
 sbatch slurm/eval_finetuned.sbatch <best.pt>   # open-loop evaluation
 python3 -m scripts.export_checkpoint --trained-checkpoint <best.pt> --output <best.ckpt>
 ```

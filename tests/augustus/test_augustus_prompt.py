@@ -1,7 +1,7 @@
-"""Tests for recogdrive_ft.data.augustus_prompt."""
+"""Tests for recogdrive_ft.augustus.prompt."""
 import math
 
-from recogdrive_ft.data import augustus_prompt
+from recogdrive_ft.augustus import prompting
 
 
 def path(points: list[tuple[float, float]], yaw: float = 0.0) -> dict:
@@ -18,36 +18,36 @@ def straight(n: int) -> list[tuple[float, float]]:
 
 
 def test_straight_path_goes_forward() -> None:
-    assert augustus_prompt.command_from_path(path(straight(40)), 0) == "GO FORWARD"
+    assert prompting.command_from_path(path(straight(40)), 0) == "GO FORWARD"
 
 
 def test_turns_to_both_sides() -> None:
     for side, command in ((1.0, "TURN LEFT"), (-1.0, "TURN RIGHT")):
         points = straight(6) + [(5.0, side * i) for i in range(1, 30)]
 
-        assert augustus_prompt.command_from_path(path(points), 0) == command
+        assert prompting.command_from_path(path(points), 0) == command
 
 
 def test_command_is_relative_to_the_heading() -> None:
     points = [(0.0, float(i)) for i in range(40)]
 
-    assert augustus_prompt.command_from_path(path(points, yaw=math.pi / 2), 0) == "GO FORWARD"
+    assert prompting.command_from_path(path(points, yaw=math.pi / 2), 0) == "GO FORWARD"
 
 
 def test_turn_after_twenty_metres_is_ignored() -> None:
     points = straight(26) + [(25.0, float(i)) for i in range(1, 20)]
 
-    assert augustus_prompt.command_from_path(path(points), 0) == "GO FORWARD"
+    assert prompting.command_from_path(path(points), 0) == "GO FORWARD"
 
 
 def test_short_path_uses_the_last_step() -> None:
     points = [(0.0, 0.0), (3.0, 0.0), (5.0, 4.0)]
 
-    assert augustus_prompt.command_from_path(path(points), 0) == "TURN LEFT"
+    assert prompting.command_from_path(path(points), 0) == "TURN LEFT"
 
 
 def test_state_text() -> None:
-    text = augustus_prompt.format_state(path(straight(3)), 1)
+    text = prompting.format_state(path(straight(3)), 1)
 
     assert text == "vx: 7.70 m/s, vy: 0.00 m/s, ax: -0.50 m/s², ay: -1.62 m/s²"
 
@@ -55,13 +55,13 @@ def test_state_text() -> None:
 def test_history_text_is_rounded_without_negative_zero() -> None:
     history = [(-5.2041, 0.0149, -0.001), (0.0, 0.0, 0.0)]
 
-    assert augustus_prompt.format_history(history) == "[[-5.2, 0.01, 0.0], [0.0, 0.0, 0.0]]"
+    assert prompting.format_history(history) == "[[-5.2, 0.01, 0.0], [0.0, 0.0, 0.0]]"
 
 
 def test_prompt_fills_all_fields() -> None:
     ego = path(straight(80))
 
-    prompt = augustus_prompt.build_prompt(
+    prompt = prompting.build_prompt(
         "{driving_command}|{ego_dynamic_state}|{historical_x_y_angle}", ego, 20,
     )
 

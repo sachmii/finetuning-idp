@@ -9,8 +9,8 @@ Recordings of other cameras are first converted with to_augustus_cameras.
 """
 import numpy as np
 
-from recogdrive_ft.data.multiview import SURROUND_FRONT
-from recogdrive_ft.data.reproject import SamplingMap, remap, sampling_map
+from recogdrive_ft.augustus.multiview import SURROUND_FRONT
+from recogdrive_ft.augustus.reproject import SamplingMap, remap, sampling_map
 
 CAMERA_WIDTH, CAMERA_HEIGHT = 960, 560
 CAMERA_FOCAL = CAMERA_WIDTH / 2 / np.tan(np.radians(63.71026476489851) / 2)   # horizontal FOV

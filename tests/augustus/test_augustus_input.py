@@ -1,8 +1,8 @@
-"""Tests for recogdrive_ft.data.augustus_input."""
+"""Tests for recogdrive_ft.augustus.input."""
 import numpy as np
 import pytest
 
-from recogdrive_ft.data import augustus_input
+from recogdrive_ft.augustus import cameras
 
 
 def marked_views() -> np.ndarray:
@@ -18,20 +18,20 @@ def marked_views() -> np.ndarray:
 
 
 def test_output_shape_and_type() -> None:
-    stitched = augustus_input.stitch_views(marked_views())
+    stitched = cameras.stitch_views(marked_views())
 
     assert stitched.shape == (2, 512, 2048, 3)
     assert stitched.dtype == np.uint8
 
 
 def test_order_is_left_front_right_and_time_is_kept() -> None:
-    stitched = augustus_input.stitch_views(marked_views())
+    stitched = cameras.stitch_views(marked_views())
 
     assert [int(stitched[1, 0, column, 0]) for column in (0, 544, 1504)] == [1, 11, 21]
 
 
 def test_crop_windows() -> None:
-    stitched = augustus_input.stitch_views(marked_views())
+    stitched = cameras.stitch_views(marked_views())
 
     assert stitched[0, 0, 0].tolist() == [0, 14, 208]                # left, top left corner
     assert stitched[0, 511, 543].tolist() == [0, 525 % 256, 751 % 256]
@@ -41,4 +41,4 @@ def test_crop_windows() -> None:
 
 def test_wrong_size_raises() -> None:
     with pytest.raises(ValueError):
-        augustus_input.stitch_views(np.zeros((3, 4, 600, 960, 3), np.uint8))
+        cameras.stitch_views(np.zeros((3, 4, 600, 960, 3), np.uint8))
