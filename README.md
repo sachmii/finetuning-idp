@@ -3,7 +3,7 @@
 Fine-tuning driving VLAs on CARLA 0.9.16 renders (EDGAR rig). Two models so far:
 
 - [ReCogDrive](https://github.com/xiaomi-research/recogdrive) (InternVL-2B VLM + diffusion planner): the planner has been fine-tuned and evaluated open-loop.
-- [AUGUstus](https://github.com/haha-yuki-haha/AUGUstus) (Qwen-based, three front cameras): the input pipeline is ready, training is not started.
+- [AUGUstus](https://github.com/haha-yuki-haha/AUGUstus) (Qwen-based, three front cameras): the input pipeline and the training script are ready, only short measurement runs have been made so far.
 
 Closed-loop evaluation happens in the separate IDP evaluation framework, not on the training machine.
 
@@ -44,7 +44,7 @@ The model code and checkpoints are used unchanged. This repository builds their 
 | `model.py` | loads the SFT checkpoint with upstream's code |
 | `train.py`, `validation.py`, `checkpoint.py` | training loop, validation loss, saving of the trained weights |
 
-`scripts/check_augustus.py` runs one forward and backward pass on the GPU, `scripts/train_augustus.py` trains everything except the vision and the language model. The training script has not run on a GPU yet.
+`scripts/check_augustus.py` runs one forward and backward pass on the GPU, `scripts/train_augustus.py` trains everything except the vision and the language model. So far the training has only run for 100 steps to measure time and memory, the full epoch is still open. [docs/augustus_training_setup.md](docs/augustus_training_setup.md) (German) describes how to run it on another machine without Slurm.
 
 Known limits of this pipeline:
 
@@ -65,6 +65,7 @@ recogdrive_ft/    library code
 scripts/          command-line tools, run from the project root
 slurm/            sbatch files, submit from the project root
 tests/            pytest tests, same subfolders as recogdrive_ft/
+docs/             setup instructions
 logs/             Slurm output (not tracked)
 ```
 

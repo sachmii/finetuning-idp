@@ -74,6 +74,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--val-step", type=int, default=50, help="validate on every n-th validation sample")
     parser.add_argument("--val-every", type=int, default=None,
                         help="also validate every n training steps, not only after an epoch")
+    parser.add_argument("--gpu-memory-fraction", type=float, default=GPU_MEMORY_FRACTION,
+                        help="share of the GPU memory this process may use; the default fits the shards "
+                             "of the job file on a 96 GB card")
     parser.add_argument("--resume", type=Path, default=None, help="last.pt of the run to continue")
     return parser.parse_args()
 
@@ -88,7 +91,7 @@ def main() -> None:
 
     start = time.perf_counter()
     if DEVICE == "cuda":
-        torch.cuda.set_per_process_memory_fraction(GPU_MEMORY_FRACTION)
+        torch.cuda.set_per_process_memory_fraction(args.gpu_memory_fraction)
     model = load_model(args.model, DEVICE)
     from model.dataset import TransfusionCollator               # upstream, importable after load_model
     from model.utils import get_cosine_schedule_with_warmup
